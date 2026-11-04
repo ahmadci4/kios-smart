@@ -155,8 +155,17 @@
             <!-- HEADER -->
             <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 z-10 flex-shrink-0">
                 <h2 id="page-title" class="text-xl font-semibold text-gray-800">Kasir (POS)</h2>
-                <div class="flex items-center gap-4">
-                    <div class="text-right hidden sm:block">
+                <div class="flex items-center gap-3">
+                    <!-- Tombol Pemutar Musik & Youtube -->
+                    <button onclick="toggleMusicModal()" title="Pemutar Musik Kasir" class="p-2 text-gray-600 hover:text-brand-600 hover:bg-brand-50 rounded-full transition-colors relative">
+                        <i data-lucide="music" class="w-5 h-5"></i>
+                        <span id="music-indicator" class="hidden absolute top-1 right-1 w-2 h-2 bg-brand-500 rounded-full animate-ping"></span>
+                    </button>
+                    <button onclick="window.open('https://www.youtube.com', '_blank')" title="Buka YouTube" class="p-2 text-red-500 hover:bg-red-50 rounded-full transition-colors">
+                        <i data-lucide="youtube" class="w-5 h-5"></i>
+                    </button>
+
+                    <div class="text-right hidden sm:block ml-2">
                         <p id="current-time" class="text-sm font-medium text-gray-800">00:00:00</p>
                         <p id="current-date" class="text-xs text-gray-500">Tanggal</p>
                     </div>
@@ -459,6 +468,36 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- PENGATURAN SUARA, UCAPAN & AZAN -->
+                            <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm col-span-1 md:col-span-2">
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2 border-b pb-2"><i data-lucide="volume-2" class="w-5 h-5 text-brand-600"></i> Pengaturan Suara, Ucapan & Azan</h3>
+                                <form id="settings-audio-form" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="col-span-1 md:col-span-2">
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Teks Ucapan Terima Kasih (Pengucap Suara Otomatis Transaksi)</label>
+                                        <input type="text" id="set-thankyou-text" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none" placeholder="Terima kasih telah berlangganan di KIOS MART">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Pilihan Suara Azan (Folder ./sound/)</label>
+                                        <select id="set-azan-sound" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none">
+                                            <!-- Dynamically generated Azan 1 to Azan 10 -->
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Kota lokasi Waktu Sholat</label>
+                                        <input type="text" id="set-city-name" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none" placeholder="Jakarta">
+                                    </div>
+                                    <div class="flex items-center gap-2 col-span-1 md:col-span-2 pt-2">
+                                        <input type="checkbox" id="set-azan-enabled" class="w-4 h-4 text-brand-600 rounded border-gray-300 focus:ring-brand-500">
+                                        <label for="set-azan-enabled" class="text-sm font-medium text-gray-700">Aktifkan Alarm Suara Azan Otomatis Saat Waktu Sholat Tiba</label>
+                                    </div>
+                                    <div class="col-span-1 md:col-span-2 pt-2 flex gap-2">
+                                        <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">Simpan Pengaturan Suara</button>
+                                        <button type="button" onclick="testAzanSound()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1"><i data-lucide="play" class="w-4 h-4"></i> Tes Suara Azan</button>
+                                    </div>
+                                </form>
+                            </div>
+
                         </div>
                     </div>
                 </div>
@@ -670,6 +709,41 @@
         </div>
     </div>
 
+    <!-- PEMUTAR MUSIK MODAL -->
+    <div id="modal-music" class="fixed inset-0 bg-gray-900/50 modal-overlay z-[110] hidden flex-col items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform scale-95 opacity-0 transition-all duration-300" id="modal-music-content">
+            <div class="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+                <h3 class="font-semibold text-gray-800 flex items-center gap-2"><i data-lucide="disc" class="w-5 h-5 text-brand-600"></i> Pemutar Lagu Kasir</h3>
+                <button type="button" onclick="toggleMusicModal()" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-6 flex flex-col items-center text-center">
+                <div class="w-24 h-24 bg-brand-50 rounded-full flex items-center justify-center mb-4 text-brand-600 border-4 border-brand-100 shadow-inner">
+                    <i data-lucide="music" id="music-disc-icon" class="w-10 h-10"></i>
+                </div>
+                <h4 id="music-track-title" class="font-bold text-gray-800 text-lg mb-1">Lagu 1</h4>
+                <p class="text-xs text-gray-400 mb-6">File: ./lagu/lagu 1.mp3</p>
+
+                <div class="w-full mb-6">
+                    <label class="block text-xs text-gray-500 mb-1">Pilih Lagu (1 s/d 100):</label>
+                    <select id="music-select" onchange="changeTrack(this.value)" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:border-brand-500">
+                        <!-- Dynamically filled with lagu 1 to lagu 100 -->
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-center gap-4 mb-4">
+                    <button onclick="prevTrack()" class="p-3 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-700 transition-colors"><i data-lucide="skip-back" class="w-5 h-5"></i></button>
+                    <button onclick="togglePlayMusic()" id="btn-play-music" class="p-4 bg-brand-600 hover:bg-brand-700 text-white rounded-full transition-colors shadow-lg shadow-brand-500/30"><i data-lucide="play" id="icon-play-music" class="w-6 h-6"></i></button>
+                    <button onclick="nextTrack()" class="p-3 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-700 transition-colors"><i data-lucide="skip-forward" class="w-5 h-5"></i></button>
+                </div>
+
+                <div class="w-full flex items-center gap-2 px-4">
+                    <i data-lucide="volume-2" class="w-4 h-4 text-gray-400"></i>
+                    <input type="range" id="music-volume" min="0" max="1" step="0.05" value="0.8" oninput="setMusicVolume(this.value)" class="w-full accent-brand-600">
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Hidden Canvas for Barcode Generation -->
     <canvas id="hidden-barcode-canvas" style="display: none;"></canvas>
 
@@ -747,7 +821,19 @@
             set: (key, data) => localStorage.setItem(key, JSON.stringify(data)),
             init: () => {
                 if (!db.get('settings')) {
-                    db.set('settings', { storeName: 'KIOS MART', address: 'Jl. Merdeka No 1', contact: '', pin: '1234', logo: '', loginBg: '', qris: '' });
+                    db.set('settings', { 
+                        storeName: 'KIOS MART', 
+                        address: 'Jl. Merdeka No 1', 
+                        contact: '', 
+                        pin: '1234', 
+                        logo: '', 
+                        loginBg: '', 
+                        qris: '',
+                        thankYouText: 'Terima kasih telah berlangganan di KIOS MART',
+                        azanSound: 'azan 1',
+                        azanEnabled: true,
+                        city: 'Jakarta'
+                    });
                 }
                 if (!db.get('products')) {
                     db.set('products', [
@@ -759,17 +845,163 @@
             }
         };
 
-        // --- 3. APP STATE & LOGIN ---
+        // --- 3. APP STATE & AUDIO ENGINE ---
         let currentSettings = {};
         let currentCart = [];
         let paymentMethod = 'tunai';
         let chartInstance = null;
 
+        // Audio & Speech Elements
+        let musicAudio = new Audio();
+        let currentTrackIndex = 1;
+        let isMusicPlaying = false;
+        let azanAudio = new Audio();
+        let prayerTimesCache = null;
+        let lastTriggeredPrayer = '';
+
+        function speakThankYou() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); // Reset pengucapan sebelumnya jika ada
+                const text = currentSettings.thankYouText || `Terima kasih telah berlangganan di ${currentSettings.storeName}`;
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'id-ID';
+                utterance.rate = 0.9;
+                utterance.pitch = 1.0;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // Setup Pemutar Lagu Kasir (Lagu 1 s/d 100)
+        function initMusicPlayer() {
+            const select = document.getElementById('music-select');
+            if(!select) return;
+            select.innerHTML = '';
+            for(let i = 1; i <= 100; i++) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.innerText = `Lagu ${i}`;
+                select.appendChild(opt);
+            }
+            musicAudio.addEventListener('ended', nextTrack);
+        }
+
+        function toggleMusicModal() {
+            const modal = document.getElementById('modal-music');
+            const content = document.getElementById('modal-music-content');
+            if(modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden'); modal.classList.add('flex');
+                setTimeout(() => { content.classList.remove('scale-95', 'opacity-0'); content.classList.add('scale-100', 'opacity-100'); }, 10);
+            } else {
+                content.classList.remove('scale-100', 'opacity-100'); content.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 200);
+            }
+        }
+
+        function changeTrack(trackNumber) {
+            currentTrackIndex = parseInt(trackNumber);
+            document.getElementById('music-track-title').innerText = `Lagu ${currentTrackIndex}`;
+            document.getElementById('music-select').value = currentTrackIndex;
+            musicAudio.src = `./lagu/lagu ${currentTrackIndex}.mp3`;
+            if(isMusicPlaying) { musicAudio.play().catch(e => console.log('Audio autoplay prevented')); }
+        }
+
+        function togglePlayMusic() {
+            if(!musicAudio.src) musicAudio.src = `./lagu/lagu ${currentTrackIndex}.mp3`;
+            const icon = document.getElementById('icon-play-music');
+            const discIcon = document.getElementById('music-disc-icon');
+            const indicator = document.getElementById('music-indicator');
+
+            if(isMusicPlaying) {
+                musicAudio.pause();
+                isMusicPlaying = false;
+                icon.setAttribute('data-lucide', 'play');
+                discIcon.classList.remove('animate-spin');
+                indicator.classList.add('hidden');
+            } else {
+                musicAudio.play().then(() => {
+                    isMusicPlaying = true;
+                    icon.setAttribute('data-lucide', 'pause');
+                    discIcon.classList.add('animate-spin');
+                    indicator.classList.remove('hidden');
+                }).catch(err => {
+                    msgBox(`File ./lagu/lagu ${currentTrackIndex}.mp3 tidak ditemukan di folder lagu!`, 'error');
+                });
+            }
+            lucide.createIcons();
+        }
+
+        function nextTrack() {
+            currentTrackIndex = currentTrackIndex >= 100 ? 1 : currentTrackIndex + 1;
+            changeTrack(currentTrackIndex);
+            if(isMusicPlaying) musicAudio.play().catch(e => {});
+        }
+
+        function prevTrack() {
+            currentTrackIndex = currentTrackIndex <= 1 ? 100 : currentTrackIndex - 1;
+            changeTrack(currentTrackIndex);
+            if(isMusicPlaying) musicAudio.play().catch(e => {});
+        }
+
+        function setMusicVolume(val) { musicAudio.volume = val; }
+
+        // Alarm Azan Otomatis berdasarkan Waktu Sholat
+        async function fetchPrayerTimes() {
+            try {
+                const city = currentSettings.city || 'Jakarta';
+                const res = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${city}&country=Indonesia&method=11`);
+                const data = await res.json();
+                if(data.code === 200) {
+                    prayerTimesCache = data.data.timings;
+                }
+            } catch(e) { console.log('Fetch prayer times error'); }
+        }
+
+        function checkPrayerTimesLoop() {
+            setInterval(() => {
+                if(!currentSettings.azanEnabled || !prayerTimesCache) return;
+                const now = new Date();
+                const currentTime = now.toTimeString().slice(0, 5); // Format HH:MM
+                
+                const prayers = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+                const prayerNames = { 'Fajr':'Subuh', 'Dhuhr':'Dzuhur', 'Asr':'Ashar', 'Maghrib':'Maghrib', 'Isha':'Isya' };
+
+                prayers.forEach(p => {
+                    if(prayerTimesCache[p] === currentTime && lastTriggeredPrayer !== `${p}_${currentTime}`) {
+                        lastTriggeredPrayer = `${p}_${currentTime}`;
+                        playAzanSound(prayerNames[p]);
+                    }
+                });
+            }, 30000); // Cek setiap 30 detik
+        }
+
+        function playAzanSound(prayerName = '') {
+            const soundFile = currentSettings.azanSound || 'azan 1';
+            azanAudio.src = `./sound/${soundFile}.mp3`;
+            azanAudio.play().then(() => {
+                msgBox(`Waktu Sholat ${prayerName} telah tiba! (Memutar ${soundFile})`, 'info', 'Waktu Sholat');
+            }).catch(e => {
+                msgBox(`Waktu Sholat ${prayerName} telah tiba! (File ./sound/${soundFile}.mp3 tidak ditemukan)`, 'info', 'Waktu Sholat');
+            });
+        }
+
+        function testAzanSound() {
+            const soundFile = document.getElementById('set-azan-sound').value;
+            azanAudio.src = `./sound/${soundFile}.mp3`;
+            azanAudio.play().then(() => {
+                msgBox(`Memutar tes suara: ${soundFile}`, 'success');
+            }).catch(e => {
+                msgBox(`File ./sound/${soundFile}.mp3 tidak ditemukan di folder sound!`, 'error');
+            });
+        }
+
         function initApp() {
             db.init();
             currentSettings = db.get('settings');
             applySettingsToUI();
-            
+            initMusicPlayer();
+            fetchPrayerTimes();
+            checkPrayerTimesLoop();
+
             if(sessionStorage.getItem('isLoggedIn')) { showMainApp(); } 
             else { document.getElementById('pin-input').focus(); }
         }
@@ -1117,6 +1349,9 @@
             closeCheckoutModal(); clearCart();
             renderPosProducts(document.getElementById('pos-search').value);
             
+            // Bunyikan Suara Otomatis Terima Kasih
+            speakThankYou();
+
             showReceiptModal(transaction);
         }
 
@@ -1518,23 +1753,33 @@
                 document.getElementById('qris-preview-img').src = currentSettings.qris;
                 document.getElementById('qris-preview-container').classList.remove('hidden');
             }
+
+            // Audio & Azan Settings
+            document.getElementById('set-thankyou-text').value = currentSettings.thankYouText || `Terima kasih telah berlangganan di ${currentSettings.storeName}`;
+            document.getElementById('set-city-name').value = currentSettings.city || 'Jakarta';
+            document.getElementById('set-azan-enabled').checked = currentSettings.azanEnabled !== false;
+
+            const azanSelect = document.getElementById('set-azan-sound');
+            azanSelect.innerHTML = '';
+            for(let i=1; i<=10; i++) {
+                const opt = document.createElement('option');
+                opt.value = `azan ${i}`;
+                opt.innerText = `Azan ${i} (azan ${i}.mp3)`;
+                if(currentSettings.azanSound === `azan ${i}`) opt.selected = true;
+                azanSelect.appendChild(opt);
+            }
         }
 
-        document.getElementById('settings-store-form').addEventListener('submit', async (e) => {
+        document.getElementById('settings-audio-form').addEventListener('submit', (e) => {
             e.preventDefault();
-            currentSettings.storeName = document.getElementById('set-store-name').value;
-            currentSettings.address = document.getElementById('set-store-address').value;
-            currentSettings.contact = document.getElementById('set-store-contact').value;
-            
-            const logoInput = document.getElementById('set-store-logo');
-            if(logoInput.files && logoInput.files[0]) currentSettings.logo = await resizeImage(logoInput.files[0], 200);
-            
-            const bgInput = document.getElementById('set-login-bg');
-            if(bgInput.files && bgInput.files[0]) currentSettings.loginBg = await resizeImage(bgInput.files[0], 800);
-            
+            currentSettings.thankYouText = document.getElementById('set-thankyou-text').value;
+            currentSettings.azanSound = document.getElementById('set-azan-sound').value;
+            currentSettings.city = document.getElementById('set-city-name').value;
+            currentSettings.azanEnabled = document.getElementById('set-azan-enabled').checked;
+
             db.set('settings', currentSettings);
-            applySettingsToUI();
-            msgBox('Profil toko & Branding berhasil diperbarui.', 'success');
+            fetchPrayerTimes(); // Refresh jadwal sholat berdasarkan kota baru
+            msgBox('Pengaturan suara & Azan berhasil disimpan!', 'success');
         });
 
         document.getElementById('settings-qris-form').addEventListener('submit', async (e) => {
