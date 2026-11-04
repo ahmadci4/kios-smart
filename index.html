@@ -8,6 +8,11 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- jsPDF & AutoTable untuk Download Laporan PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <!-- JsBarcode untuk Generate & Download Barcode -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Google Fonts: Inter -->
@@ -53,24 +58,26 @@
             backdrop-filter: blur(4px);
         }
 
-        /* Print Styles */
+        /* Print Styles - Disesuaikan untuk Struk Thermal */
         @media print {
             body * { visibility: hidden; }
-            #print-receipt, #print-receipt * { visibility: visible; }
-            #print-receipt { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 10px; font-family: monospace; }
+            #modal-receipt-content, #modal-receipt-content * { visibility: visible; }
+            #modal-receipt-content { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; margin: 0; padding: 0; background: white;}
+            .no-print { display: none !important; }
         }
     </style>
 </head>
 <body class="bg-gray-50 text-gray-800 font-sans h-screen overflow-hidden flex selection:bg-brand-100 selection:text-brand-700">
 
     <!-- LOGIN SCREEN -->
-    <div id="login-screen" class="fixed inset-0 bg-gray-100 z-50 flex items-center justify-center transition-opacity duration-300">
-        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
-            <div class="w-16 h-16 bg-brand-100 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i data-lucide="store" class="w-8 h-8"></i>
+    <div id="login-screen" class="fixed inset-0 bg-gray-100 z-50 flex items-center justify-center transition-opacity duration-300 bg-cover bg-center">
+        <div class="bg-white/95 backdrop-blur-sm p-8 rounded-2xl shadow-xl w-full max-w-md text-center border border-gray-100">
+            <div class="w-20 h-20 bg-brand-100 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-4 overflow-hidden shadow-inner">
+                <img id="login-logo-img" src="" class="w-full h-full object-cover hidden" alt="Logo">
+                <i data-lucide="store" id="login-logo-icon" class="w-10 h-10"></i>
             </div>
-            <h1 id="login-store-name" class="text-2xl font-bold text-gray-900 mb-1">PosyMart</h1>
-            <p class="text-gray-500 mb-8">Silakan masukkan PIN kasir Anda</p>
+            <h1 id="login-store-name" class="text-3xl font-bold text-gray-900 mb-1">KIOS MART</h1>
+            <p class="text-gray-500 mb-8 font-medium">Silakan masukkan PIN kasir Anda</p>
             
             <form id="login-form" class="space-y-6">
                 <div>
@@ -90,8 +97,11 @@
         <!-- SIDEBAR -->
         <aside class="w-20 lg:w-64 bg-brand-700 text-white flex flex-col transition-all duration-300 flex-shrink-0 shadow-lg z-20">
             <div class="h-16 flex items-center justify-center lg:justify-start lg:px-6 border-b border-brand-600">
-                <i data-lucide="store" class="w-8 h-8 lg:mr-3 text-brand-100"></i>
-                <span id="sidebar-store-name" class="font-bold text-xl hidden lg:block truncate">PosyMart</span>
+                <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center overflow-hidden lg:mr-3 flex-shrink-0">
+                    <img id="sidebar-logo-img" src="" class="w-full h-full object-cover hidden" alt="Logo">
+                    <i data-lucide="store" id="sidebar-logo-icon" class="w-5 h-5 text-brand-100"></i>
+                </div>
+                <span id="sidebar-store-name" class="font-bold text-xl hidden lg:block truncate">KIOS MART</span>
             </div>
             
             <nav class="flex-1 py-4 flex flex-col gap-2 px-3 overflow-y-auto hide-scroll">
@@ -106,6 +116,10 @@
                 <button onclick="nav('products')" id="nav-products" class="nav-btn flex items-center p-3 rounded-lg hover:bg-brand-600 transition-colors w-full group">
                     <i data-lucide="package" class="w-6 h-6 lg:mr-3"></i>
                     <span class="hidden lg:block font-medium">Produk</span>
+                </button>
+                <button onclick="nav('hutang')" id="nav-hutang" class="nav-btn flex items-center p-3 rounded-lg hover:bg-brand-600 transition-colors w-full group">
+                    <i data-lucide="book-open" class="w-6 h-6 lg:mr-3"></i>
+                    <span class="hidden lg:block font-medium">Hutang</span>
                 </button>
                 <button onclick="nav('reports')" id="nav-reports" class="nav-btn flex items-center p-3 rounded-lg hover:bg-brand-600 transition-colors w-full group">
                     <i data-lucide="bar-chart-2" class="w-6 h-6 lg:mr-3"></i>
@@ -289,20 +303,21 @@
                 </div>
 
                 <!-- 4. REPORTS VIEW -->
-                <div id="view-reports" class="view-section hidden p-6">
-                    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                <div id="view-reports" class="view-section hidden p-6 flex flex-col h-full">
+                    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex-1 flex flex-col">
                         <div class="flex justify-between items-center mb-6">
                             <h3 class="text-lg font-semibold text-gray-800">Riwayat Transaksi Terbaru</h3>
-                            <button onclick="msgBox('Fitur Export PDF/Excel akan segera hadir di pembaruan berikutnya!')" class="text-brand-600 hover:text-brand-700 text-sm font-medium flex items-center gap-1">
-                                <i data-lucide="download" class="w-4 h-4"></i> Export
+                            <button onclick="downloadPDFReport()" class="bg-red-50 text-red-600 hover:bg-red-100 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
+                                <i data-lucide="file-text" class="w-4 h-4"></i> Download PDF
                             </button>
                         </div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse">
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse" id="report-table">
                                 <thead>
                                     <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500">
                                         <th class="p-4 font-medium">No. Transaksi</th>
                                         <th class="p-4 font-medium">Tanggal</th>
+                                        <th class="p-4 font-medium">Pelanggan</th>
                                         <th class="p-4 font-medium">Item</th>
                                         <th class="p-4 font-medium">Metode</th>
                                         <th class="p-4 font-medium text-right">Total</th>
@@ -316,12 +331,39 @@
                     </div>
                 </div>
 
+                <!-- NEW: HUTANG VIEW -->
+                <div id="view-hutang" class="view-section hidden p-6 flex flex-col h-full">
+                    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex-1 flex flex-col">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="text-lg font-semibold text-gray-800">Catatan Hutang Pelanggan</h3>
+                        </div>
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500">
+                                        <th class="p-4 font-medium">No. TRX</th>
+                                        <th class="p-4 font-medium">Tanggal</th>
+                                        <th class="p-4 font-medium">Nama Pelanggan</th>
+                                        <th class="p-4 font-medium text-right">Total Hutang</th>
+                                        <th class="p-4 font-medium text-center">Status</th>
+                                        <th class="p-4 font-medium text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="hutang-table-body" class="divide-y divide-gray-100 text-sm">
+                                    <!-- Rows injected by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- 5. SETTINGS VIEW -->
-                <div id="view-settings" class="view-section hidden p-6">
-                    <div class="max-w-3xl mx-auto space-y-6">
-                        <!-- Store Profile -->
-                        <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2 border-b pb-2"><i data-lucide="store" class="w-5 h-5 text-brand-600"></i> Profil Toko</h3>
+                <div id="view-settings" class="view-section hidden p-6 overflow-y-auto">
+                    <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 pb-20">
+                        
+                        <!-- Store Profile & Branding -->
+                        <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
+                            <h3 class="text-lg font-semibold text-gray-800 flex items-center gap-2 border-b pb-2"><i data-lucide="store" class="w-5 h-5 text-brand-600"></i> Profil & Branding Toko</h3>
                             <form id="settings-store-form" class="space-y-4">
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Nama Toko</label>
@@ -331,30 +373,73 @@
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Alamat Toko</label>
                                     <textarea id="set-store-address" rows="2" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none"></textarea>
                                 </div>
-                                <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">Simpan Profil</button>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Upload Logo Toko</label>
+                                    <input type="file" id="set-store-logo" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Upload Background Login</label>
+                                    <input type="file" id="set-login-bg" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100">
+                                </div>
+                                <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors">Simpan Profil & Branding</button>
                             </form>
                         </div>
 
-                        <!-- Cashier Profile -->
-                        <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2 border-b pb-2"><i data-lucide="shield-check" class="w-5 h-5 text-brand-600"></i> Keamanan Kasir</h3>
-                            <form id="settings-pin-form" class="space-y-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">PIN Saat Ini</label>
-                                    <input type="password" id="set-pin-old" maxlength="4" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none" required>
-                                </div>
-                                <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-6">
+                            <!-- QRIS Setting -->
+                            <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2 border-b pb-2"><i data-lucide="qr-code" class="w-5 h-5 text-brand-600"></i> Pengaturan QRIS</h3>
+                                <form id="settings-qris-form" class="space-y-4">
                                     <div>
-                                        <label class="block text-sm font-medium text-gray-700 mb-1">PIN Baru (4 Digit)</label>
-                                        <input type="password" id="set-pin-new" maxlength="4" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none" required>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Upload Gambar QRIS Anda</label>
+                                        <input type="file" id="set-qris-img" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100">
                                     </div>
+                                    <div id="qris-preview-container" class="hidden">
+                                        <p class="text-xs text-gray-500 mb-1">Preview QRIS:</p>
+                                        <img id="qris-preview-img" src="" class="h-32 object-contain border rounded-lg p-1">
+                                    </div>
+                                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">Simpan QRIS</button>
+                                </form>
+                            </div>
+
+                            <!-- Cashier Profile -->
+                            <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2 border-b pb-2"><i data-lucide="shield-check" class="w-5 h-5 text-brand-600"></i> Keamanan Kasir</h3>
+                                <form id="settings-pin-form" class="space-y-4">
                                     <div>
-                                        <label class="block text-sm font-medium text-gray-700 mb-1">Konfirmasi PIN Baru</label>
-                                        <input type="password" id="set-pin-confirm" maxlength="4" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none" required>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">PIN Saat Ini</label>
+                                        <input type="password" id="set-pin-old" maxlength="4" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none" required>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-1">PIN Baru (4 Digit)</label>
+                                            <input type="password" id="set-pin-new" maxlength="4" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none" required>
+                                        </div>
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-1">Konfirmasi PIN Baru</label>
+                                            <input type="password" id="set-pin-confirm" maxlength="4" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none" required>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="w-full bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">Ubah PIN</button>
+                                </form>
+                            </div>
+
+                            <!-- Backup & Restore -->
+                            <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2 border-b pb-2"><i data-lucide="database" class="w-5 h-5 text-brand-600"></i> Backup & Restore Data (JSON)</h3>
+                                <div class="space-y-4">
+                                    <button onclick="backupData()" class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors flex justify-center items-center gap-2 shadow-sm">
+                                        <i data-lucide="download-cloud" class="w-4 h-4"></i> Download Backup Database
+                                    </button>
+                                    <div class="border-t pt-4">
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Restore Data (Menimpa data saat ini)</label>
+                                        <div class="flex gap-2">
+                                            <input type="file" id="restore-file" accept=".json" class="flex-1 text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200">
+                                            <button onclick="restoreData()" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm">Restore</button>
+                                        </div>
                                     </div>
                                 </div>
-                                <button type="submit" class="bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">Ubah PIN</button>
-                            </form>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -367,13 +452,21 @@
 
     <!-- Add/Edit Product Modal -->
     <div id="modal-product" class="fixed inset-0 bg-gray-900/50 modal-overlay z-50 hidden flex-col items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform scale-95 opacity-0 transition-all duration-300" id="modal-product-content">
-            <div class="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform scale-95 opacity-0 transition-all duration-300 max-h-screen overflow-y-auto" id="modal-product-content">
+            <div class="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50 sticky top-0 z-10">
                 <h3 id="modal-product-title" class="font-semibold text-gray-800">Tambah Produk Baru</h3>
-                <button onclick="closeProductModal()" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <button type="button" onclick="closeProductModal()" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <form id="form-product" class="p-6 space-y-4">
                 <input type="hidden" id="prod-id">
+                <input type="hidden" id="prod-img-b64">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Foto Produk (Opsional)</label>
+                    <input type="file" id="prod-img-input" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100">
+                    <div id="prod-img-preview" class="mt-2 hidden">
+                        <img id="prod-img-preview-tag" src="" class="h-16 w-16 object-cover rounded-lg border border-gray-200 shadow-sm">
+                    </div>
+                </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Nama Produk *</label>
                     <input type="text" id="prod-name" class="w-full p-2.5 border border-gray-300 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none" required>
@@ -417,28 +510,40 @@
 
     <!-- Checkout Modal -->
     <div id="modal-checkout" class="fixed inset-0 bg-gray-900/60 modal-overlay z-50 hidden flex-col items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transform scale-95 opacity-0 transition-all duration-300" id="modal-checkout-content">
-            <div class="p-5 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transform scale-95 opacity-0 transition-all duration-300 max-h-[95vh] overflow-y-auto hide-scroll" id="modal-checkout-content">
+            <div class="p-5 border-b border-gray-200 flex justify-between items-center bg-gray-50 sticky top-0 z-10">
                 <h3 class="text-xl font-bold text-gray-800">Pembayaran</h3>
-                <button onclick="closeCheckoutModal()" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+                <button type="button" onclick="closeCheckoutModal()" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-6 h-6"></i></button>
             </div>
-            <div class="p-6 space-y-6">
+            <div class="p-6 space-y-5">
                 <div class="text-center p-4 bg-gray-50 rounded-xl border border-gray-100">
                     <p class="text-sm text-gray-500 mb-1">Total Tagihan</p>
                     <h2 id="checkout-total" class="text-4xl font-black text-brand-600">Rp 0</h2>
                 </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Pelanggan (Opsional / Wajib u/ Hutang)</label>
+                    <input type="text" id="checkout-customer" class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none" placeholder="Masukkan nama pelanggan...">
+                </div>
                 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Metode Pembayaran</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <button type="button" onclick="selectPayment('tunai')" id="pay-tunai" class="pay-method-btn py-2 border-2 border-brand-500 bg-brand-50 text-brand-700 rounded-lg font-medium transition-all">Tunai</button>
-                        <button type="button" onclick="selectPayment('qris')" id="pay-qris" class="pay-method-btn py-2 border-2 border-gray-200 hover:border-gray-300 rounded-lg font-medium text-gray-600 transition-all">QRIS</button>
-                        <button type="button" onclick="selectPayment('transfer')" id="pay-transfer" class="pay-method-btn py-2 border-2 border-gray-200 hover:border-gray-300 rounded-lg font-medium text-gray-600 transition-all">Transfer</button>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button type="button" onclick="selectPayment('tunai')" id="pay-tunai" class="pay-method-btn py-2 border-2 border-brand-500 bg-brand-50 text-brand-700 rounded-lg font-medium transition-all text-sm">Tunai</button>
+                        <button type="button" onclick="selectPayment('qris')" id="pay-qris" class="pay-method-btn py-2 border-2 border-gray-200 hover:border-gray-300 rounded-lg font-medium text-gray-600 transition-all text-sm">QRIS</button>
+                        <button type="button" onclick="selectPayment('transfer')" id="pay-transfer" class="pay-method-btn py-2 border-2 border-gray-200 hover:border-gray-300 rounded-lg font-medium text-gray-600 transition-all text-sm">Transfer</button>
+                        <button type="button" onclick="selectPayment('hutang')" id="pay-hutang" class="pay-method-btn py-2 border-2 border-gray-200 hover:border-gray-300 rounded-lg font-medium text-gray-600 transition-all text-sm">Hutang</button>
                     </div>
                 </div>
 
+                <!-- Dinamis Show QRIS -->
+                <div id="checkout-qris-display" class="hidden flex-col items-center justify-center py-4 bg-gray-50 border border-gray-200 rounded-xl">
+                    <p class="text-sm font-medium text-gray-700 mb-2">Silakan Pelanggan Scan QRIS</p>
+                    <img id="checkout-qris-img" src="" class="w-48 h-48 object-contain rounded-lg bg-white p-2 shadow-sm" alt="QRIS belum disetting">
+                </div>
+
                 <div id="cash-input-group">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Uang Diterima</label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Uang Diterima / DP Hutang (Opsional)</label>
                     <div class="relative">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-medium">Rp</span>
                         <input type="number" id="checkout-cash" class="w-full pl-10 pr-4 py-3 text-lg font-semibold border border-gray-300 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none" placeholder="0">
@@ -451,19 +556,78 @@
                 </div>
 
                 <div class="flex justify-between items-center pt-4 border-t border-gray-200">
-                    <span class="text-gray-600 font-medium">Kembalian:</span>
+                    <span id="checkout-change-label" class="text-gray-600 font-medium">Kembalian:</span>
                     <span id="checkout-change" class="text-xl font-bold text-gray-800">Rp 0</span>
                 </div>
                 
                 <button id="btn-process-payment" onclick="processPayment()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-4 rounded-xl transition-colors shadow-lg shadow-brand-500/30 text-lg disabled:opacity-50 disabled:cursor-not-allowed">
-                    Proses Pembayaran
+                    Proses Transaksi
                 </button>
             </div>
         </div>
     </div>
 
+    <!-- NEW: Receipt Print Preview Modal -->
+    <div id="modal-receipt" class="fixed inset-0 bg-gray-900/80 z-[100] hidden flex-col items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-[320px] flex flex-col max-h-[90vh]">
+            <div class="p-3 border-b border-gray-200 flex justify-between items-center bg-gray-50 rounded-t-xl no-print">
+                <h3 class="font-bold text-gray-800 text-sm">Nota Transaksi</h3>
+                <button type="button" onclick="closeReceiptModal()" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <!-- Area Cetak Struk -->
+            <div id="modal-receipt-content" class="p-5 overflow-y-auto bg-white text-black font-mono text-sm leading-tight">
+                <div class="text-center mb-3">
+                    <img id="receipt-logo" src="" class="w-12 h-12 mx-auto mb-2 object-contain hidden" alt="Logo">
+                    <h2 id="receipt-store-name" class="text-lg font-bold uppercase tracking-wide">KIOS MART</h2>
+                    <p id="receipt-store-address" class="text-[11px] mt-1 text-gray-600"></p>
+                    <p class="mt-2 border-b border-dashed border-gray-400 pb-1"></p>
+                </div>
+                <div class="mb-2 text-[11px] flex justify-between">
+                    <div>
+                        <p>Tgl: <span id="receipt-time"></span></p>
+                        <p>Ksr: Admin</p>
+                    </div>
+                    <div class="text-right">
+                        <p>No: <span id="receipt-id"></span></p>
+                        <p id="receipt-customer-wrapper" class="hidden">Plg: <span id="receipt-customer"></span></p>
+                    </div>
+                </div>
+                <p class="border-b border-dashed border-gray-400 mb-2"></p>
+                <table class="w-full text-left mb-2 text-[11px]">
+                    <tbody id="receipt-items"></tbody>
+                </table>
+                <p class="border-b border-dashed border-gray-400 mb-2"></p>
+                <div class="flex justify-between font-bold text-sm mb-1">
+                    <span>TOTAL</span>
+                    <span id="receipt-total"></span>
+                </div>
+                <div class="flex justify-between text-[11px] mb-1">
+                    <span id="receipt-method-label">TUNAI</span>
+                    <span id="receipt-cash"></span>
+                </div>
+                <div class="flex justify-between text-[11px] mb-2 font-bold">
+                    <span id="receipt-change-label">KEMBALI</span>
+                    <span id="receipt-change"></span>
+                </div>
+                <p class="border-b border-dashed border-gray-400 mb-2"></p>
+                <div class="text-center mt-3 text-[10px] text-gray-600">
+                    <p>Terima Kasih Atas Kunjungan Anda</p>
+                    <p>Barang yg dibeli tidak dapat ditukar</p>
+                </div>
+            </div>
+
+            <div class="p-3 border-t border-gray-200 bg-gray-50 flex gap-2 rounded-b-xl no-print">
+                <button onclick="window.print()" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white font-bold py-2 rounded-lg flex items-center justify-center gap-2 transition-colors text-sm">
+                    <i data-lucide="printer" class="w-4 h-4"></i> Cetak Struk
+                </button>
+                <button onclick="closeReceiptModal()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 rounded-lg transition-colors text-sm">Tutup</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Custom Message Box Modal -->
-    <div id="modal-msgbox" class="fixed inset-0 bg-gray-900/40 z-[100] hidden flex-col items-center justify-center p-4">
+    <div id="modal-msgbox" class="fixed inset-0 bg-gray-900/40 z-[110] hidden flex-col items-center justify-center p-4">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-sm overflow-hidden text-center p-6 transform scale-95 opacity-0 transition-all duration-200" id="modal-msgbox-content">
             <div id="msgbox-icon" class="mx-auto w-12 h-12 rounded-full mb-4 flex items-center justify-center"></div>
             <h3 id="msgbox-title" class="text-lg font-bold text-gray-900 mb-2">Pesan</h3>
@@ -472,66 +636,51 @@
         </div>
     </div>
 
-    <!-- Print Receipt Area (Hidden from screen) -->
-    <div id="print-receipt" class="hidden text-xs">
-        <div class="text-center mb-4">
-            <h2 id="receipt-store-name" class="text-lg font-bold">PosyMart</h2>
-            <p id="receipt-store-address">Alamat Toko</p>
-            <p>================================</p>
-        </div>
-        <div class="mb-2">
-            <p>Waktu : <span id="receipt-time"></span></p>
-            <p>Kasir : <span id="receipt-cashier"></span></p>
-            <p>No TRX: <span id="receipt-id"></span></p>
-        </div>
-        <p>================================</p>
-        <table class="w-full text-left mb-2">
-            <tbody id="receipt-items"></tbody>
-        </table>
-        <p>================================</p>
-        <div class="flex justify-between font-bold">
-            <span>Total:</span>
-            <span id="receipt-total"></span>
-        </div>
-        <div class="flex justify-between">
-            <span>Tunai:</span>
-            <span id="receipt-cash"></span>
-        </div>
-        <div class="flex justify-between">
-            <span>Kembali:</span>
-            <span id="receipt-change"></span>
-        </div>
-        <div class="text-center mt-6">
-            <p>Terima Kasih Atas Kunjungan Anda</p>
-        </div>
-    </div>
+    <!-- Hidden Canvas for Barcode Generation -->
+    <canvas id="hidden-barcode-canvas" style="display: none;"></canvas>
 
     <!-- CORE JAVASCRIPT LOGIC -->
     <script>
-        // --- 1. INITIALIZATION & UTILS ---
-        
-        // Initialize Lucide Icons
+        // --- 1. INITIALIZATION, UTILS & STORAGE COMPRESSION ---
         lucide.createIcons();
 
-        // Currency Formatter
         const formatRupiah = (number) => {
             return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(number);
         };
         const parseRupiah = (str) => parseInt(str.replace(/[^0-9]/g, ''), 10) || 0;
 
-        // Date/Time updating
+        // Utility: Resize Image for LocalStorage (Prevent quota issues)
+        function resizeImage(file, maxSize = 300) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width; let height = img.height;
+                        if (width > height && width > maxSize) { height *= maxSize / width; width = maxSize; }
+                        else if (height > maxSize) { width *= maxSize / height; height = maxSize; }
+                        canvas.width = width; canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', 0.7)); // Kompres jadi Base64
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
         setInterval(() => {
             const now = new Date();
             document.getElementById('current-time').innerText = now.toLocaleTimeString('id-ID');
             document.getElementById('current-date').innerText = now.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
         }, 1000);
 
-        // Custom Message Box (Replaces alert)
         function msgBox(text, type = 'info', title = 'Informasi') {
             const modal = document.getElementById('modal-msgbox');
             const content = document.getElementById('modal-msgbox-content');
             const iconDiv = document.getElementById('msgbox-icon');
-            
             document.getElementById('msgbox-title').innerText = title;
             document.getElementById('msgbox-text').innerText = text;
             
@@ -547,51 +696,36 @@
                 iconDiv.innerHTML = '<i data-lucide="info" class="w-6 h-6"></i>';
             }
             lucide.createIcons();
-
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            setTimeout(() => {
-                content.classList.remove('scale-95', 'opacity-0');
-                content.classList.add('scale-100', 'opacity-100');
-            }, 10);
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            setTimeout(() => { content.classList.remove('scale-95', 'opacity-0'); content.classList.add('scale-100', 'opacity-100'); }, 10);
         }
 
         function closeMsgBox() {
             const modal = document.getElementById('modal-msgbox');
             const content = document.getElementById('modal-msgbox-content');
-            content.classList.remove('scale-100', 'opacity-100');
-            content.classList.add('scale-95', 'opacity-0');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }, 200);
+            content.classList.remove('scale-100', 'opacity-100'); content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 200);
         }
 
-        // --- 2. LOCAL DATABASE SIMULATION (LocalStorage wrapper) ---
-        // While IndexedDB is great, LocalStorage wrapped in a simple API is bulletproof for single file execution here.
+        // --- 2. LOCAL DATABASE ---
         const db = {
             get: (key) => JSON.parse(localStorage.getItem(key) || 'null'),
             set: (key, data) => localStorage.setItem(key, JSON.stringify(data)),
             init: () => {
                 if (!db.get('settings')) {
-                    db.set('settings', { storeName: 'PosyMart', address: 'Jl. Merdeka No 1', pin: '1234' });
+                    db.set('settings', { storeName: 'KIOS MART', address: 'Jl. Merdeka No 1', pin: '1234', logo: '', loginBg: '', qris: '' });
                 }
                 if (!db.get('products')) {
                     db.set('products', [
-                        { id: 1, code: '001', name: 'Kopi Kapal Api', category: 'Minuman', cost: 10000, price: 15000, stock: 50 },
-                        { id: 2, code: '002', name: 'Indomie Goreng', category: 'Makanan', cost: 2500, price: 3500, stock: 100 },
-                        { id: 3, code: '003', name: 'Beras Ramos 5kg', category: 'Sembako', cost: 60000, price: 68000, stock: 20 },
-                        { id: 4, code: '004', name: 'Aqua Botol 600ml', category: 'Minuman', cost: 2000, price: 3000, stock: 45 },
-                        { id: 5, code: '005', name: 'Gula Gulaku 1kg', category: 'Sembako', cost: 14000, price: 16500, stock: 30 },
+                        { id: 1, code: '001', name: 'Kopi Kapal Api', category: 'Minuman', cost: 10000, price: 15000, stock: 50, image: '' },
+                        { id: 2, code: '002', name: 'Indomie Goreng', category: 'Makanan', cost: 2500, price: 3500, stock: 100, image: '' }
                     ]);
                 }
-                if (!db.get('transactions')) {
-                    db.set('transactions', []);
-                }
+                if (!db.get('transactions')) { db.set('transactions', []); }
             }
         };
 
-        // --- 3. APP STATE & AUTHENTICATION ---
+        // --- 3. APP STATE & LOGIN ---
         let currentSettings = {};
         let currentCart = [];
         let paymentMethod = 'tunai';
@@ -600,18 +734,30 @@
         function initApp() {
             db.init();
             currentSettings = db.get('settings');
+            applySettingsToUI();
+            
+            if(sessionStorage.getItem('isLoggedIn')) { showMainApp(); } 
+            else { document.getElementById('pin-input').focus(); }
+        }
+
+        function applySettingsToUI() {
             document.getElementById('login-store-name').innerText = currentSettings.storeName;
             document.getElementById('sidebar-store-name').innerText = currentSettings.storeName;
             
-            // Check if already logged in (session)
-            if(sessionStorage.getItem('isLoggedIn')) {
-                showMainApp();
-            } else {
-                document.getElementById('pin-input').focus();
+            if(currentSettings.logo) {
+                document.getElementById('login-logo-img').src = currentSettings.logo;
+                document.getElementById('login-logo-img').classList.remove('hidden');
+                document.getElementById('login-logo-icon').classList.add('hidden');
+                
+                document.getElementById('sidebar-logo-img').src = currentSettings.logo;
+                document.getElementById('sidebar-logo-img').classList.remove('hidden');
+                document.getElementById('sidebar-logo-icon').classList.add('hidden');
+            }
+            if(currentSettings.loginBg) {
+                document.getElementById('login-screen').style.backgroundImage = `url(${currentSettings.loginBg})`;
             }
         }
 
-        // Login Submit
         document.getElementById('login-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const pin = document.getElementById('pin-input').value;
@@ -629,52 +775,35 @@
             const main = document.getElementById('main-app');
             login.classList.add('opacity-0');
             setTimeout(() => {
-                login.classList.add('hidden');
-                main.classList.remove('hidden');
+                login.classList.add('hidden'); main.classList.remove('hidden');
                 setTimeout(() => main.classList.remove('opacity-0'), 50);
-                nav('pos'); // Default tab
+                nav('pos');
                 loadSettingsView();
             }, 300);
         }
 
-        function logout() {
-            sessionStorage.removeItem('isLoggedIn');
-            location.reload(); // Simple way to reset state
-        }
+        function logout() { sessionStorage.removeItem('isLoggedIn'); location.reload(); }
 
         // --- 4. NAVIGATION ---
         function nav(viewId) {
-            // Hide all views
             document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
-            // Remove active state from nav buttons
-            document.querySelectorAll('.nav-btn').forEach(el => {
-                el.classList.remove('bg-brand-600');
-                el.classList.add('hover:bg-brand-600');
-            });
+            document.querySelectorAll('.nav-btn').forEach(el => { el.classList.remove('bg-brand-600'); el.classList.add('hover:bg-brand-600'); });
 
-            // Show selected view
             document.getElementById(`view-${viewId}`).classList.remove('hidden');
-            if(viewId === 'pos') document.getElementById(`view-${viewId}`).classList.add('flex');
+            if(viewId === 'pos' || viewId === 'products' || viewId === 'reports' || viewId === 'hutang') {
+                document.getElementById(`view-${viewId}`).classList.add('flex');
+            }
             
-            // Set active state on button
-            const btn = document.getElementById(`nav-${viewId}`);
-            btn.classList.add('bg-brand-600');
-            btn.classList.remove('hover:bg-brand-600');
+            document.getElementById(`nav-${viewId}`).classList.add('bg-brand-600');
+            document.getElementById(`nav-${viewId}`).classList.remove('hover:bg-brand-600');
 
-            // Set Title
-            const titles = {
-                'dashboard': 'Dashboard',
-                'pos': 'Kasir (POS)',
-                'products': 'Manajemen Produk',
-                'reports': 'Laporan Keuangan',
-                'settings': 'Pengaturan Sistem'
-            };
+            const titles = { 'dashboard': 'Dashboard', 'pos': 'Kasir (POS)', 'products': 'Manajemen Produk', 'hutang': 'Hutang Pelanggan', 'reports': 'Laporan Keuangan', 'settings': 'Pengaturan Sistem' };
             document.getElementById('page-title').innerText = titles[viewId];
 
-            // Specific view initialization
             if (viewId === 'pos') renderPosProducts();
             if (viewId === 'products') renderProductTable();
             if (viewId === 'reports') renderReports();
+            if (viewId === 'hutang') renderHutangTable();
             if (viewId === 'dashboard') renderDashboard();
         }
 
@@ -684,36 +813,24 @@
             const grid = document.getElementById('pos-product-grid');
             grid.innerHTML = '';
 
-            const filtered = products.filter(p => 
-                p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                p.code.includes(searchQuery)
-            );
-
-            if(filtered.length === 0) {
-                grid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-10">Produk tidak ditemukan</div>';
-                return;
-            }
+            const filtered = products.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.code.includes(searchQuery));
+            if(filtered.length === 0) { grid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-10">Produk tidak ditemukan</div>'; return; }
 
             filtered.forEach(p => {
                 const isOutOfStock = p.stock <= 0;
                 const card = document.createElement('div');
                 card.className = `bg-white border ${isOutOfStock ? 'border-red-200 opacity-60' : 'border-gray-200 hover:border-brand-500 hover:shadow-md cursor-pointer'} rounded-xl p-3 flex flex-col transition-all group`;
-                if(!isOutOfStock) {
-                    card.onclick = () => addToCart(p);
-                }
+                if(!isOutOfStock) card.onclick = () => addToCart(p);
                 
+                let imgHtml = p.image ? `<img src="${p.image}" class="w-full h-full object-cover">` : `<i data-lucide="package" class="w-10 h-10 text-gray-400 group-hover:text-brand-400 transition-colors"></i>`;
                 card.innerHTML = `
-                    <div class="h-24 bg-gray-100 rounded-lg mb-3 flex items-center justify-center overflow-hidden">
-                        <i data-lucide="package" class="w-10 h-10 text-gray-400 group-hover:text-brand-400 transition-colors"></i>
-                    </div>
+                    <div class="h-24 bg-gray-100 rounded-lg mb-3 flex items-center justify-center overflow-hidden">${imgHtml}</div>
                     <div class="flex-1">
                         <p class="text-xs text-brand-600 font-medium mb-1">${p.category}</p>
                         <h4 class="text-sm font-semibold text-gray-800 leading-tight mb-1 line-clamp-2">${p.name}</h4>
                         <p class="text-xs text-gray-500 mb-2">Stok: <span class="${isOutOfStock ? 'text-red-500 font-bold' : ''}">${p.stock}</span></p>
                     </div>
-                    <div class="mt-auto">
-                        <span class="text-brand-600 font-bold">${formatRupiah(p.price)}</span>
-                    </div>
+                    <div class="mt-auto"><span class="text-brand-600 font-bold">${formatRupiah(p.price)}</span></div>
                 `;
                 grid.appendChild(card);
             });
@@ -725,16 +842,10 @@
         function addToCart(product) {
             const existing = currentCart.find(item => item.id === product.id);
             if (existing) {
-                if(existing.qty >= product.stock) {
-                    msgBox('Stok tidak mencukupi!', 'error');
-                    return;
-                }
+                if(existing.qty >= product.stock) { msgBox('Stok tidak mencukupi!', 'error'); return; }
                 existing.qty++;
             } else {
-                if(product.stock <= 0) {
-                    msgBox('Stok habis!', 'error');
-                    return;
-                }
+                if(product.stock <= 0) { msgBox('Stok habis!', 'error'); return; }
                 currentCart.push({ ...product, qty: 1 });
             }
             updateCartUI();
@@ -745,75 +856,60 @@
             if(item) {
                 const product = db.get('products').find(p => p.id === id);
                 let newQty = item.qty + delta;
-                if(newQty > product.stock) {
-                    msgBox('Melebihi stok yang tersedia', 'error');
-                    return;
-                }
-                if(newQty <= 0) {
-                    removeFromCart(id);
-                } else {
-                    item.qty = newQty;
-                    updateCartUI();
-                }
+                if(newQty > product.stock) { msgBox('Melebihi stok yang tersedia', 'error'); return; }
+                if(newQty <= 0) { removeFromCart(id); } else { item.qty = newQty; updateCartUI(); }
             }
         }
 
-        function removeFromCart(id) {
-            currentCart = currentCart.filter(item => item.id !== id);
-            updateCartUI();
+        // Feature: Set Manual Quantity in Cart
+        function setCartItemQty(id, value) {
+            const item = currentCart.find(i => i.id === id);
+            if(item) {
+                const product = db.get('products').find(p => p.id === id);
+                let newQty = parseInt(value) || 1;
+                if(newQty > product.stock) {
+                    msgBox('Melebihi stok yang tersedia', 'error');
+                    newQty = product.stock;
+                }
+                if(newQty <= 0) { removeFromCart(id); return; }
+                item.qty = newQty;
+                updateCartUI();
+            }
         }
 
-        function clearCart() {
-            currentCart = [];
-            updateCartUI();
-        }
+        function removeFromCart(id) { currentCart = currentCart.filter(item => item.id !== id); updateCartUI(); }
+        function clearCart() { currentCart = []; updateCartUI(); }
 
         function updateCartUI() {
             const cartContainer = document.getElementById('cart-items');
             const btnCheckout = document.getElementById('btn-checkout');
-            
             if (currentCart.length === 0) {
-                cartContainer.innerHTML = `
-                    <div class="flex flex-col items-center justify-center h-full text-gray-400">
-                        <i data-lucide="shopping-cart" class="w-12 h-12 mb-2 opacity-50"></i>
-                        <p>Keranjang masih kosong</p>
-                    </div>`;
-                document.getElementById('cart-subtotal').innerText = 'Rp 0';
-                document.getElementById('cart-total').innerText = 'Rp 0';
-                btnCheckout.disabled = true;
-                lucide.createIcons();
-                return;
+                cartContainer.innerHTML = `<div class="flex flex-col items-center justify-center h-full text-gray-400"><i data-lucide="shopping-cart" class="w-12 h-12 mb-2 opacity-50"></i><p>Keranjang kosong</p></div>`;
+                document.getElementById('cart-subtotal').innerText = 'Rp 0'; document.getElementById('cart-total').innerText = 'Rp 0';
+                btnCheckout.disabled = true; lucide.createIcons(); return;
             }
 
-            btnCheckout.disabled = false;
-            cartContainer.innerHTML = '';
-            let total = 0;
-
+            btnCheckout.disabled = false; cartContainer.innerHTML = ''; let total = 0;
             currentCart.forEach(item => {
-                const itemTotal = item.price * item.qty;
-                total += itemTotal;
-                
+                total += (item.price * item.qty);
                 const el = document.createElement('div');
-                el.className = 'bg-white border border-gray-100 p-3 rounded-xl flex gap-3 shadow-sm';
+                el.className = 'bg-white border border-gray-100 p-3 rounded-xl flex gap-3 shadow-sm items-center';
                 el.innerHTML = `
                     <div class="flex-1 min-w-0">
-                        <h4 class="text-sm font-semibold text-gray-800 truncate">${item.name}</h4>
+                        <h4 class="text-sm font-semibold text-gray-800 truncate" title="${item.name}">${item.name}</h4>
                         <div class="text-brand-600 font-medium text-sm mt-1">${formatRupiah(item.price)}</div>
                     </div>
-                    <div class="flex flex-col items-end justify-between">
-                        <button onclick="removeFromCart(${item.id})" class="text-gray-400 hover:text-red-500 transition-colors">
-                            <i data-lucide="x" class="w-4 h-4"></i>
-                        </button>
-                        <div class="flex items-center gap-2 bg-gray-50 rounded-lg p-1 border border-gray-200 mt-2">
-                            <button onclick="updateCartItemQty(${item.id}, -1)" class="w-6 h-6 flex items-center justify-center bg-white rounded shadow-sm text-gray-600 hover:bg-gray-100">-</button>
-                            <span class="text-sm font-medium w-6 text-center">${item.qty}</span>
-                            <button onclick="updateCartItemQty(${item.id}, 1)" class="w-6 h-6 flex items-center justify-center bg-white rounded shadow-sm text-gray-600 hover:bg-gray-100">+</button>
+                    <div class="flex flex-col items-end justify-between gap-2">
+                        <button onclick="removeFromCart(${item.id})" class="text-gray-400 hover:text-red-500 transition-colors"><i data-lucide="x" class="w-4 h-4"></i></button>
+                        <div class="flex items-center gap-1 bg-gray-50 rounded-lg p-1 border border-gray-200">
+                            <button onclick="updateCartItemQty(${item.id}, -1)" class="w-6 h-6 flex items-center justify-center bg-white border border-gray-100 rounded text-gray-600 hover:bg-gray-100 font-bold">-</button>
+                            <input type="number" min="1" max="${item.stock}" value="${item.qty}" onchange="setCartItemQty(${item.id}, this.value)" class="w-10 text-center bg-transparent border-none focus:ring-0 text-sm font-medium hide-scroll p-0">
+                            <button onclick="updateCartItemQty(${item.id}, 1)" class="w-6 h-6 flex items-center justify-center bg-white border border-gray-100 rounded text-gray-600 hover:bg-gray-100 font-bold">+</button>
                         </div>
                     </div>
                 `;
                 cartContainer.appendChild(el);
             });
-
             document.getElementById('cart-subtotal').innerText = formatRupiah(total);
             document.getElementById('cart-total').innerText = formatRupiah(total);
             lucide.createIcons();
@@ -827,83 +923,71 @@
             checkoutTotal = currentCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
             
             document.getElementById('checkout-total').innerText = formatRupiah(checkoutTotal);
+            document.getElementById('checkout-customer').value = '';
             document.getElementById('checkout-cash').value = '';
             document.getElementById('checkout-change').innerText = 'Rp 0';
             
-            selectPayment('tunai');
-            generateQuickCashButtons();
+            selectPayment('tunai'); generateQuickCashButtons();
             
             const modal = document.getElementById('modal-checkout');
             const content = document.getElementById('modal-checkout-content');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            setTimeout(() => {
-                content.classList.remove('scale-95', 'opacity-0');
-                content.classList.add('scale-100', 'opacity-100');
-                document.getElementById('checkout-cash').focus();
-            }, 10);
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            setTimeout(() => { content.classList.remove('scale-95', 'opacity-0'); content.classList.add('scale-100', 'opacity-100'); }, 10);
         }
 
         function closeCheckoutModal() {
             const modal = document.getElementById('modal-checkout');
             const content = document.getElementById('modal-checkout-content');
-            content.classList.remove('scale-100', 'opacity-100');
-            content.classList.add('scale-95', 'opacity-0');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }, 200);
+            content.classList.remove('scale-100', 'opacity-100'); content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 200);
         }
 
         function selectPayment(method) {
             paymentMethod = method;
-            ['tunai', 'qris', 'transfer'].forEach(m => {
+            ['tunai', 'qris', 'transfer', 'hutang'].forEach(m => {
                 const btn = document.getElementById(`pay-${m}`);
-                if(m === method) {
-                    btn.classList.add('border-brand-500', 'bg-brand-50', 'text-brand-700');
-                    btn.classList.remove('border-gray-200', 'text-gray-600');
-                } else {
-                    btn.classList.remove('border-brand-500', 'bg-brand-50', 'text-brand-700');
-                    btn.classList.add('border-gray-200', 'text-gray-600');
-                }
+                if(m === method) { btn.classList.add('border-brand-500', 'bg-brand-50', 'text-brand-700'); btn.classList.remove('border-gray-200', 'text-gray-600'); } 
+                else { btn.classList.remove('border-brand-500', 'bg-brand-50', 'text-brand-700'); btn.classList.add('border-gray-200', 'text-gray-600'); }
             });
             
             const cashGroup = document.getElementById('cash-input-group');
             const cashInput = document.getElementById('checkout-cash');
-            if(method === 'tunai') {
+            const qrisDisplay = document.getElementById('checkout-qris-display');
+            const labelChange = document.getElementById('checkout-change-label');
+            
+            qrisDisplay.classList.add('hidden');
+            
+            if(method === 'tunai' || method === 'hutang') {
                 cashGroup.style.display = 'block';
+                cashInput.value = method === 'hutang' ? '' : ''; // Empty for hutang (DP)
+                labelChange.innerText = method === 'hutang' ? 'Sisa Hutang:' : 'Kembalian:';
                 checkCheckoutValidity();
+                calculateChange();
             } else {
                 cashGroup.style.display = 'none';
-                cashInput.value = checkoutTotal; // Auto fill
+                cashInput.value = checkoutTotal;
+                labelChange.innerText = 'Kembalian:';
+                if(method === 'qris') {
+                    qrisDisplay.classList.remove('hidden');
+                    document.getElementById('checkout-qris-img').src = currentSettings.qris || '';
+                }
                 calculateChange();
             }
         }
 
         function generateQuickCashButtons() {
-            const container = document.getElementById('quick-cash-buttons');
-            container.innerHTML = '';
-            
-            // Calculate common denominations based on total
-            const bases = [50000, 100000];
-            let suggestions = [checkoutTotal]; // Exact amount
-            
-            // Add next highest bills
+            const container = document.getElementById('quick-cash-buttons'); container.innerHTML = '';
+            const bases = [50000, 100000]; let suggestions = [checkoutTotal];
             if(checkoutTotal < 50000) suggestions.push(50000);
             if(checkoutTotal < 100000) suggestions.push(100000);
-            
-            // Add rounded up to nearest 10k, 50k
             const rounded10k = Math.ceil(checkoutTotal / 10000) * 10000;
             if(!suggestions.includes(rounded10k)) suggestions.push(rounded10k);
             
             suggestions.sort((a,b) => a-b).slice(0, 4).forEach(amount => {
                 const btn = document.createElement('button');
-                btn.className = 'px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium whitespace-nowrap transition-colors';
+                btn.className = 'px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium whitespace-nowrap transition-colors border border-gray-200';
                 btn.innerText = amount === checkoutTotal ? 'Uang Pas' : formatRupiah(amount);
-                btn.onclick = () => {
-                    document.getElementById('checkout-cash').value = amount;
-                    calculateChange();
-                };
+                btn.onclick = () => { document.getElementById('checkout-cash').value = amount; calculateChange(); };
                 container.appendChild(btn);
             });
         }
@@ -915,14 +999,18 @@
             const change = cash - checkoutTotal;
             const changeEl = document.getElementById('checkout-change');
             
-            if (change >= 0) {
-                changeEl.innerText = formatRupiah(change);
-                changeEl.classList.remove('text-red-500');
-                changeEl.classList.add('text-brand-600');
+            if (paymentMethod === 'hutang') {
+                const sisa = checkoutTotal - cash;
+                changeEl.innerText = formatRupiah(sisa > 0 ? sisa : 0);
+                changeEl.className = 'text-xl font-bold text-red-500';
             } else {
-                changeEl.innerText = 'Kurang ' + formatRupiah(Math.abs(change));
-                changeEl.classList.add('text-red-500');
-                changeEl.classList.remove('text-brand-600');
+                if (change >= 0) {
+                    changeEl.innerText = formatRupiah(change);
+                    changeEl.className = 'text-xl font-bold text-brand-600';
+                } else {
+                    changeEl.innerText = 'Kurang ' + formatRupiah(Math.abs(change));
+                    changeEl.className = 'text-xl font-bold text-red-500';
+                }
             }
             checkCheckoutValidity();
         }
@@ -930,111 +1018,122 @@
         function checkCheckoutValidity() {
             const cash = parseFloat(document.getElementById('checkout-cash').value) || 0;
             const btn = document.getElementById('btn-process-payment');
-            if(paymentMethod === 'tunai' && cash < checkoutTotal) {
-                btn.disabled = true;
-            } else {
-                btn.disabled = false;
-            }
+            if(paymentMethod === 'tunai' && cash < checkoutTotal) btn.disabled = true;
+            else btn.disabled = false;
         }
 
         function processPayment() {
-            const cash = parseFloat(document.getElementById('checkout-cash').value) || checkoutTotal;
-            if (paymentMethod === 'tunai' && cash < checkoutTotal) {
-                msgBox('Uang diterima kurang!', 'error');
-                return;
+            const customerName = document.getElementById('checkout-customer').value.trim();
+            if (paymentMethod === 'hutang' && !customerName) { msgBox('Nama Pelanggan wajib diisi untuk pencatatan Hutang!', 'error'); return; }
+
+            const cash = parseFloat(document.getElementById('checkout-cash').value) || (paymentMethod === 'hutang' ? 0 : checkoutTotal);
+            if (paymentMethod === 'tunai' && cash < checkoutTotal) { msgBox('Uang diterima kurang!', 'error'); return; }
+
+            let change = cash - checkoutTotal;
+            let status = 'lunas';
+            if (paymentMethod === 'hutang') {
+                if (cash >= checkoutTotal) { msgBox('Pembayaran DP melebih total, gunakan Tunai', 'error'); return; }
+                change = 0; // Tidak ada kembalian untuk hutang, sisa menjadi hutang
+                status = 'belum_lunas';
             }
 
-            const change = cash - checkoutTotal;
             const trxId = 'TRX' + Date.now().toString().slice(-6);
             
-            // Create Transaction Record
             const transaction = {
                 id: trxId,
                 date: new Date().toISOString(),
+                customer: customerName || 'Umum',
                 items: [...currentCart],
                 total: checkoutTotal,
                 method: paymentMethod,
                 cash: cash,
                 change: change,
-                profit: currentCart.reduce((sum, item) => sum + ((item.price - item.cost) * item.qty), 0)
+                profit: currentCart.reduce((sum, item) => sum + ((item.price - item.cost) * item.qty), 0),
+                status: status
             };
 
-            // Save to DB
             const transactions = db.get('transactions');
-            transactions.push(transaction);
-            db.set('transactions', transactions);
+            transactions.push(transaction); db.set('transactions', transactions);
 
-            // Update Stock
             const products = db.get('products');
             currentCart.forEach(cartItem => {
                 const pIndex = products.findIndex(p => p.id === cartItem.id);
-                if(pIndex > -1) {
-                    products[pIndex].stock -= cartItem.qty;
-                }
+                if(pIndex > -1) products[pIndex].stock -= cartItem.qty;
             });
             db.set('products', products);
 
-            // Prepare Print Receipt
-            printReceipt(transaction);
-
-            // Cleanup
-            closeCheckoutModal();
-            clearCart();
+            closeCheckoutModal(); clearCart();
             renderPosProducts(document.getElementById('pos-search').value);
-            msgBox(`Transaksi Berhasil!\nKembalian: ${formatRupiah(change)}`, 'success');
+            
+            showReceiptModal(transaction);
         }
 
-        function printReceipt(trx) {
-            // Fill print template
+        // --- 7. RECEIPT MODAL (NOTA PREVIEW) ---
+        function showReceiptModal(trx) {
             document.getElementById('receipt-store-name').innerText = currentSettings.storeName;
-            document.getElementById('receipt-store-address').innerText = currentSettings.address;
-            document.getElementById('receipt-time').innerText = new Date(trx.date).toLocaleString('id-ID');
-            document.getElementById('receipt-cashier').innerText = "Admin Kasir";
+            document.getElementById('receipt-store-address').innerText = currentSettings.address || '';
+            if(currentSettings.logo) {
+                document.getElementById('receipt-logo').src = currentSettings.logo;
+                document.getElementById('receipt-logo').classList.remove('hidden');
+            } else {
+                document.getElementById('receipt-logo').classList.add('hidden');
+            }
+
+            document.getElementById('receipt-time').innerText = new Date(trx.date).toLocaleString('id-ID', {day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit'});
             document.getElementById('receipt-id').innerText = trx.id;
             
-            const tbody = document.getElementById('receipt-items');
-            tbody.innerHTML = '';
+            if(trx.customer && trx.customer !== 'Umum') {
+                document.getElementById('receipt-customer-wrapper').classList.remove('hidden');
+                document.getElementById('receipt-customer').innerText = trx.customer;
+            } else {
+                document.getElementById('receipt-customer-wrapper').classList.add('hidden');
+            }
+            
+            const tbody = document.getElementById('receipt-items'); tbody.innerHTML = '';
             trx.items.forEach(item => {
-                tbody.innerHTML += `
-                    <tr><td colspan="3">${item.name}</td></tr>
-                    <tr>
-                        <td>${item.qty} x</td>
-                        <td>${item.price}</td>
-                        <td class="text-right">${item.qty * item.price}</td>
-                    </tr>
-                `;
+                tbody.innerHTML += `<tr><td colspan="3" class="pb-1">${item.name}</td></tr>
+                                    <tr class="text-gray-600"><td class="pb-1 w-8">${item.qty}x</td><td class="pb-1">${formatRupiah(item.price)}</td><td class="pb-1 text-right text-black">${formatRupiah(item.qty * item.price)}</td></tr>`;
             });
             
             document.getElementById('receipt-total').innerText = formatRupiah(trx.total);
+            
+            document.getElementById('receipt-method-label').innerText = trx.method.toUpperCase();
             document.getElementById('receipt-cash').innerText = formatRupiah(trx.cash);
-            document.getElementById('receipt-change').innerText = formatRupiah(trx.change);
+            
+            if(trx.method === 'hutang') {
+                document.getElementById('receipt-change-label').innerText = "SISA HUTANG";
+                document.getElementById('receipt-change').innerText = formatRupiah(trx.total - trx.cash);
+            } else {
+                document.getElementById('receipt-change-label').innerText = "KEMBALI";
+                document.getElementById('receipt-change').innerText = formatRupiah(trx.change);
+            }
 
-            // Actual printing would use window.print() and CSS media query for print-receipt div.
-            // For this sandbox, we just let the CSS handle it if user presses Ctrl+P.
-            // A real app would open a tiny popup or use Web Serial API for thermal.
+            const modal = document.getElementById('modal-receipt');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
         }
+        function closeReceiptModal() { document.getElementById('modal-receipt').classList.add('hidden'); document.getElementById('modal-receipt').classList.remove('flex'); }
 
 
-        // --- 7. PRODUCTS MANAGEMENT ---
+        // --- 8. PRODUCTS MANAGEMENT & BARCODE ---
         function renderProductTable() {
             const products = db.get('products');
-            const tbody = document.getElementById('product-table-body');
-            tbody.innerHTML = '';
+            const tbody = document.getElementById('product-table-body'); tbody.innerHTML = '';
             
             products.forEach(p => {
                 const isLowStock = p.stock <= 5;
-                const tr = document.createElement('tr');
-                tr.className = "hover:bg-gray-50 transition-colors";
+                const tr = document.createElement('tr'); tr.className = "hover:bg-gray-50 transition-colors";
                 tr.innerHTML = `
                     <td class="p-4"><span class="font-mono text-gray-500">${p.code}</span></td>
-                    <td class="p-4 font-medium text-gray-800">${p.name}</td>
+                    <td class="p-4 flex items-center gap-3">
+                        ${p.image ? `<img src="${p.image}" class="w-8 h-8 rounded object-cover border">` : `<div class="w-8 h-8 rounded bg-gray-100 flex items-center justify-center"><i data-lucide="image" class="w-4 h-4 text-gray-400"></i></div>`}
+                        <span class="font-medium text-gray-800">${p.name}</span>
+                    </td>
                     <td class="p-4"><span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">${p.category}</span></td>
                     <td class="p-4 text-right text-brand-600 font-medium">${formatRupiah(p.price)}</td>
+                    <td class="p-4 text-center"><span class="${isLowStock ? 'bg-red-100 text-red-600 px-2 py-1 rounded-full text-xs font-bold' : ''}">${p.stock}</span></td>
                     <td class="p-4 text-center">
-                        <span class="${isLowStock ? 'bg-red-100 text-red-600 px-2 py-1 rounded-full text-xs font-bold' : ''}">${p.stock}</span>
-                    </td>
-                    <td class="p-4 text-center">
-                        <button onclick="editProduct(${p.id})" class="text-blue-500 hover:bg-blue-50 p-1.5 rounded transition-colors mr-2"><i data-lucide="edit" class="w-4 h-4"></i></button>
+                        <button onclick="downloadBarcode('${p.code}', '${p.name}')" title="Download Barcode" class="text-gray-500 hover:text-gray-800 hover:bg-gray-100 p-1.5 rounded transition-colors mr-1"><i data-lucide="barcode" class="w-4 h-4"></i></button>
+                        <button onclick="editProduct(${p.id})" class="text-blue-500 hover:bg-blue-50 p-1.5 rounded transition-colors mr-1"><i data-lucide="edit" class="w-4 h-4"></i></button>
                         <button onclick="deleteProduct(${p.id})" class="text-red-500 hover:bg-red-50 p-1.5 rounded transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </td>
                 `;
@@ -1044,31 +1143,33 @@
         }
 
         // Product Modal Logic
+        document.getElementById('prod-img-input').addEventListener('change', async function(e) {
+            if(e.target.files && e.target.files[0]) {
+                const b64 = await resizeImage(e.target.files[0]);
+                document.getElementById('prod-img-b64').value = b64;
+                document.getElementById('prod-img-preview-tag').src = b64;
+                document.getElementById('prod-img-preview').classList.remove('hidden');
+            }
+        });
+
         function showAddProductModal() {
             document.getElementById('form-product').reset();
             document.getElementById('prod-id').value = '';
+            document.getElementById('prod-img-b64').value = '';
+            document.getElementById('prod-img-preview').classList.add('hidden');
             document.getElementById('modal-product-title').innerText = 'Tambah Produk Baru';
             
             const modal = document.getElementById('modal-product');
             const content = document.getElementById('modal-product-content');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            setTimeout(() => {
-                content.classList.remove('scale-95', 'opacity-0');
-                content.classList.add('scale-100', 'opacity-100');
-                document.getElementById('prod-name').focus();
-            }, 10);
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            setTimeout(() => { content.classList.remove('scale-95', 'opacity-0'); content.classList.add('scale-100', 'opacity-100'); document.getElementById('prod-name').focus(); }, 10);
         }
 
         function closeProductModal() {
             const modal = document.getElementById('modal-product');
             const content = document.getElementById('modal-product-content');
-            content.classList.remove('scale-100', 'opacity-100');
-            content.classList.add('scale-95', 'opacity-0');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }, 200);
+            content.classList.remove('scale-100', 'opacity-100'); content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 200);
         }
 
         document.getElementById('form-product').addEventListener('submit', (e) => {
@@ -1081,20 +1182,15 @@
                 category: document.getElementById('prod-category').value,
                 cost: parseFloat(document.getElementById('prod-cost').value) || 0,
                 price: parseFloat(document.getElementById('prod-price').value),
-                stock: parseInt(document.getElementById('prod-stock').value)
+                stock: parseInt(document.getElementById('prod-stock').value),
+                image: document.getElementById('prod-img-b64').value
             };
 
             const products = db.get('products');
-            if (id) {
-                const idx = products.findIndex(p => p.id === parseInt(id));
-                if(idx > -1) products[idx] = newProduct;
-            } else {
-                products.push(newProduct);
-            }
+            if (id) { const idx = products.findIndex(p => p.id === parseInt(id)); if(idx > -1) products[idx] = newProduct; } 
+            else { products.push(newProduct); }
             
-            db.set('products', products);
-            closeProductModal();
-            renderProductTable();
+            db.set('products', products); closeProductModal(); renderProductTable();
             msgBox(id ? 'Produk diperbarui' : 'Produk ditambahkan', 'success');
         });
 
@@ -1108,46 +1204,89 @@
                 document.getElementById('prod-cost').value = p.cost;
                 document.getElementById('prod-price').value = p.price;
                 document.getElementById('prod-stock').value = p.stock;
+                document.getElementById('prod-img-b64').value = p.image || '';
+                
+                if(p.image) {
+                    document.getElementById('prod-img-preview-tag').src = p.image;
+                    document.getElementById('prod-img-preview').classList.remove('hidden');
+                } else {
+                    document.getElementById('prod-img-preview').classList.add('hidden');
+                }
                 
                 document.getElementById('modal-product-title').innerText = 'Edit Produk';
-                const modal = document.getElementById('modal-product');
-                const content = document.getElementById('modal-product-content');
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                setTimeout(() => {
-                    content.classList.remove('scale-95', 'opacity-0');
-                    content.classList.add('scale-100', 'opacity-100');
-                }, 10);
+                const modal = document.getElementById('modal-product'); const content = document.getElementById('modal-product-content');
+                modal.classList.remove('hidden'); modal.classList.add('flex');
+                setTimeout(() => { content.classList.remove('scale-95', 'opacity-0'); content.classList.add('scale-100', 'opacity-100'); }, 10);
             }
         }
 
         function deleteProduct(id) {
             if(confirm("Apakah Anda yakin ingin menghapus produk ini?")) {
-                let products = db.get('products');
-                products = products.filter(p => p.id !== id);
-                db.set('products', products);
-                renderProductTable();
+                let products = db.get('products'); products = products.filter(p => p.id !== id);
+                db.set('products', products); renderProductTable();
             }
         }
 
-        // Product Search Filter
         document.getElementById('product-search').addEventListener('input', (e) => {
-            const query = e.target.value.toLowerCase();
-            const rows = document.getElementById('product-table-body').querySelectorAll('tr');
-            rows.forEach(row => {
-                const text = row.innerText.toLowerCase();
-                row.style.display = text.includes(query) ? '' : 'none';
-            });
+            const query = e.target.value.toLowerCase(); const rows = document.getElementById('product-table-body').querySelectorAll('tr');
+            rows.forEach(row => { row.style.display = row.innerText.toLowerCase().includes(query) ? '' : 'none'; });
         });
 
+        function downloadBarcode(code, name) {
+            try {
+                const canvas = document.getElementById('hidden-barcode-canvas');
+                JsBarcode(canvas, code, { format: "CODE128", width: 2, height: 50, displayValue: true, text: `${name}\n${code}` });
+                const url = canvas.toDataURL("image/png");
+                const a = document.createElement('a');
+                a.href = url; a.download = `barcode_${code}.png`; a.click();
+            } catch(e) { msgBox('Gagal generate barcode', 'error'); }
+        }
 
-        // --- 8. DASHBOARD & REPORTS ---
+        // --- 9. HUTANG MANAGEMENT ---
+        function renderHutangTable() {
+            const trxs = db.get('transactions').filter(t => t.method === 'hutang');
+            const tbody = document.getElementById('hutang-table-body'); tbody.innerHTML = '';
+            
+            trxs.forEach(t => {
+                const sisa = t.total - t.cash;
+                const isLunas = t.status === 'lunas' || sisa <= 0;
+                const tr = document.createElement('tr'); tr.className = "hover:bg-gray-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-4"><span class="font-mono text-gray-500 text-xs">${t.id}</span></td>
+                    <td class="p-4 text-gray-600">${new Date(t.date).toLocaleDateString('id-ID')}</td>
+                    <td class="p-4 font-medium text-gray-800">${t.customer}</td>
+                    <td class="p-4 text-right font-medium ${isLunas ? 'text-green-600' : 'text-red-500'}">${formatRupiah(sisa)}</td>
+                    <td class="p-4 text-center">
+                        <span class="px-2 py-1 rounded-full text-xs font-bold ${isLunas ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${isLunas ? 'LUNAS' : 'BELUM LUNAS'}</span>
+                    </td>
+                    <td class="p-4 text-center">
+                        ${!isLunas ? `<button onclick="bayarHutang('${t.id}')" class="bg-brand-100 text-brand-700 hover:bg-brand-200 px-3 py-1 rounded text-xs font-bold transition-colors">Bayar</button>` : `<span class="text-xs text-gray-400">-</span>`}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function bayarHutang(id) {
+            if(confirm("Apakah Anda yakin ingin melunasi hutang ini? (Otomatis ditandai lunas full)")) {
+                const trxs = db.get('transactions');
+                const idx = trxs.findIndex(t => t.id === id);
+                if(idx > -1) {
+                    trxs[idx].cash = trxs[idx].total; // set paid full
+                    trxs[idx].change = 0;
+                    trxs[idx].status = 'lunas';
+                    db.set('transactions', trxs);
+                    renderHutangTable();
+                    msgBox('Hutang berhasil dilunasi!', 'success');
+                }
+            }
+        }
+
+        // --- 10. DASHBOARD & REPORTS (PDF) ---
         function renderDashboard() {
             const trxs = db.get('transactions');
             const today = new Date().toISOString().split('T')[0];
-            
             const todayTrxs = trxs.filter(t => t.date.startsWith(today));
-            
             const revenue = todayTrxs.reduce((sum, t) => sum + t.total, 0);
             const itemsSold = todayTrxs.reduce((sum, t) => sum + t.items.reduce((s, i)=> s + i.qty, 0), 0);
             const avg = todayTrxs.length > 0 ? revenue / todayTrxs.length : 0;
@@ -1157,114 +1296,127 @@
             document.getElementById('dash-items').innerText = itemsSold;
             document.getElementById('dash-avg').innerText = formatRupiah(avg);
 
-            // Chart Logic (Last 7 Days)
-            const labels = [];
-            const data = [];
-            
+            const labels = []; const data = [];
             for(let i=6; i>=0; i--) {
-                const d = new Date();
-                d.setDate(d.getDate() - i);
+                const d = new Date(); d.setDate(d.getDate() - i);
                 const dateStr = d.toISOString().split('T')[0];
                 labels.push(d.toLocaleDateString('id-ID', {weekday:'short'}));
-                
-                const dayTotal = trxs.filter(t => t.date.startsWith(dateStr)).reduce((s, t) => s + t.total, 0);
-                data.push(dayTotal);
+                data.push(trxs.filter(t => t.date.startsWith(dateStr)).reduce((s, t) => s + t.total, 0));
             }
-
             if(chartInstance) chartInstance.destroy();
             const ctx = document.getElementById('salesChart').getContext('2d');
             chartInstance = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Pendapatan (Rp)',
-                        data: data,
-                        backgroundColor: '#14b8a6', // brand-500
-                        borderRadius: 6,
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false }
-                    },
-                    scales: {
-                        y: { beginAtZero: true, grid: { borderDash: [2, 4] } },
-                        x: { grid: { display: false } }
-                    }
-                }
+                type: 'bar', data: { labels: labels, datasets: [{ label: 'Pendapatan (Rp)', data: data, backgroundColor: '#14b8a6', borderRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { borderDash: [2, 4] } }, x: { grid: { display: false } } } }
             });
         }
 
         function renderReports() {
-            const trxs = db.get('transactions').slice().reverse(); // newest first
-            const tbody = document.getElementById('report-table-body');
-            tbody.innerHTML = '';
-            
-            trxs.slice(0, 50).forEach(t => { // show last 50
-                const tr = document.createElement('tr');
-                tr.className = "hover:bg-gray-50 transition-colors";
+            const trxs = db.get('transactions').slice().reverse();
+            const tbody = document.getElementById('report-table-body'); tbody.innerHTML = '';
+            trxs.slice(0, 50).forEach(t => {
+                const tr = document.createElement('tr'); tr.className = "hover:bg-gray-50 transition-colors";
                 const dateStr = new Date(t.date).toLocaleString('id-ID');
                 const itemsStr = t.items.map(i => `${i.name} (${i.qty})`).join(', ');
-                
-                tr.innerHTML = `
-                    <td class="p-4"><span class="font-mono text-gray-600 text-xs">${t.id}</span></td>
-                    <td class="p-4 text-gray-500">${dateStr}</td>
-                    <td class="p-4"><div class="truncate max-w-xs" title="${itemsStr}">${itemsStr}</div></td>
-                    <td class="p-4 uppercase text-xs font-bold text-gray-500">${t.method}</td>
-                    <td class="p-4 text-right text-brand-600 font-medium">${formatRupiah(t.total)}</td>
-                `;
+                tr.innerHTML = `<td class="p-4"><span class="font-mono text-gray-600 text-xs">${t.id}</span></td>
+                                <td class="p-4 text-gray-500">${dateStr}</td>
+                                <td class="p-4 font-medium">${t.customer || '-'}</td>
+                                <td class="p-4"><div class="truncate max-w-xs" title="${itemsStr}">${itemsStr}</div></td>
+                                <td class="p-4 uppercase text-xs font-bold text-gray-500">${t.method}</td>
+                                <td class="p-4 text-right text-brand-600 font-medium">${formatRupiah(t.total)}</td>`;
                 tbody.appendChild(tr);
             });
         }
 
-
-        // --- 9. SETTINGS ---
-        function loadSettingsView() {
-            document.getElementById('set-store-name').value = currentSettings.storeName;
-            document.getElementById('set-store-address').value = currentSettings.address;
+        function downloadPDFReport() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text(`Laporan Transaksi - ${currentSettings.storeName}`, 14, 15);
+            doc.setFontSize(10); doc.text(`Tanggal Cetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
+            doc.autoTable({
+                html: '#report-table',
+                startY: 25,
+                theme: 'grid',
+                styles: { fontSize: 8 },
+                headStyles: { fillColor: [20, 184, 166] }
+            });
+            doc.save('Laporan_Transaksi.pdf');
         }
 
-        document.getElementById('settings-store-form').addEventListener('submit', (e) => {
+        // --- 11. SETTINGS & BACKUP/RESTORE ---
+        function loadSettingsView() {
+            document.getElementById('set-store-name').value = currentSettings.storeName;
+            document.getElementById('set-store-address').value = currentSettings.address || '';
+            if(currentSettings.qris) {
+                document.getElementById('qris-preview-img').src = currentSettings.qris;
+                document.getElementById('qris-preview-container').classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('settings-store-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             currentSettings.storeName = document.getElementById('set-store-name').value;
             currentSettings.address = document.getElementById('set-store-address').value;
+            
+            const logoInput = document.getElementById('set-store-logo');
+            if(logoInput.files && logoInput.files[0]) currentSettings.logo = await resizeImage(logoInput.files[0], 200);
+            
+            const bgInput = document.getElementById('set-login-bg');
+            if(bgInput.files && bgInput.files[0]) currentSettings.loginBg = await resizeImage(bgInput.files[0], 800);
+            
             db.set('settings', currentSettings);
-            
-            // Update UI
-            document.getElementById('sidebar-store-name').innerText = currentSettings.storeName;
-            
-            msgBox('Profil toko berhasil diperbarui.', 'success');
+            applySettingsToUI();
+            msgBox('Profil toko & Branding berhasil diperbarui.', 'success');
+        });
+
+        document.getElementById('settings-qris-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const qrisInput = document.getElementById('set-qris-img');
+            if(qrisInput.files && qrisInput.files[0]) {
+                currentSettings.qris = await resizeImage(qrisInput.files[0], 600);
+                db.set('settings', currentSettings);
+                document.getElementById('qris-preview-img').src = currentSettings.qris;
+                document.getElementById('qris-preview-container').classList.remove('hidden');
+                msgBox('QRIS berhasil diperbarui.', 'success');
+            }
         });
 
         document.getElementById('settings-pin-form').addEventListener('submit', (e) => {
             e.preventDefault();
-            const oldPin = document.getElementById('set-pin-old').value;
-            const newPin = document.getElementById('set-pin-new').value;
-            const confirmPin = document.getElementById('set-pin-confirm').value;
-
-            if (oldPin !== currentSettings.pin) {
-                msgBox('PIN saat ini salah!', 'error');
-                return;
-            }
-            if (newPin !== confirmPin) {
-                msgBox('Konfirmasi PIN baru tidak cocok!', 'error');
-                return;
-            }
-            if (newPin.length !== 4) {
-                msgBox('PIN harus 4 digit!', 'error');
-                return;
-            }
-
-            currentSettings.pin = newPin;
-            db.set('settings', currentSettings);
-            document.getElementById('settings-pin-form').reset();
-            msgBox('PIN berhasil diubah.', 'success');
+            const oldPin = document.getElementById('set-pin-old').value; const newPin = document.getElementById('set-pin-new').value; const confirmPin = document.getElementById('set-pin-confirm').value;
+            if (oldPin !== currentSettings.pin) { msgBox('PIN saat ini salah!', 'error'); return; }
+            if (newPin !== confirmPin) { msgBox('Konfirmasi PIN baru tidak cocok!', 'error'); return; }
+            if (newPin.length !== 4) { msgBox('PIN harus 4 digit!', 'error'); return; }
+            currentSettings.pin = newPin; db.set('settings', currentSettings);
+            document.getElementById('settings-pin-form').reset(); msgBox('PIN berhasil diubah.', 'success');
         });
 
-        // Initialize on load
+        function backupData() {
+            const data = JSON.stringify(localStorage);
+            const blob = new Blob([data], {type: "application/json"});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `Backup_${currentSettings.storeName}_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function restoreData() {
+            const fileInput = document.getElementById('restore-file');
+            if(!fileInput.files || !fileInput.files[0]) return msgBox('Pilih file backup (JSON) terlebih dahulu', 'error');
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const json = JSON.parse(e.target.result);
+                    Object.keys(json).forEach(k => localStorage.setItem(k, json[k]));
+                    msgBox('Restore berhasil! Aplikasi akan dimuat ulang.', 'success');
+                    setTimeout(() => location.reload(), 1500);
+                } catch(err) { msgBox('File tidak valid atau rusak!', 'error'); }
+            };
+            reader.readAsText(fileInput.files[0]);
+        }
+
+        // Jalankan Inisialisasi
         window.addEventListener('DOMContentLoaded', initApp);
 
     </script>
