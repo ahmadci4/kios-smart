@@ -58,11 +58,21 @@
             backdrop-filter: blur(4px);
         }
 
-        /* Print Styles - Disesuaikan untuk Struk Thermal */
+        /* Print Styles - Disesuaikan untuk Struk Thermal 58mm */
         @media print {
             body * { visibility: hidden; }
             #modal-receipt-content, #modal-receipt-content * { visibility: visible; }
-            #modal-receipt-content { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; margin: 0; padding: 0; background: white;}
+            #modal-receipt-content { 
+                position: absolute; 
+                left: 0; 
+                top: 0; 
+                width: 58mm; 
+                max-width: 58mm; 
+                box-shadow: none; 
+                margin: 0; 
+                padding: 5px; 
+                background: white;
+            }
             .no-print { display: none !important; }
         }
     </style>
@@ -307,9 +317,14 @@
                     <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex-1 flex flex-col">
                         <div class="flex justify-between items-center mb-6">
                             <h3 class="text-lg font-semibold text-gray-800">Riwayat Transaksi Terbaru</h3>
-                            <button onclick="downloadPDFReport()" class="bg-red-50 text-red-600 hover:bg-red-100 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
-                                <i data-lucide="file-text" class="w-4 h-4"></i> Download PDF
-                            </button>
+                            <div class="flex gap-2">
+                                <button onclick="downloadAllReportsPDF()" class="bg-brand-50 text-brand-600 hover:bg-brand-100 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
+                                    <i data-lucide="layers" class="w-4 h-4"></i> Semua Laporan
+                                </button>
+                                <button onclick="downloadPDFReport()" class="bg-red-50 text-red-600 hover:bg-red-100 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
+                                    <i data-lucide="file-text" class="w-4 h-4"></i> Transaksi PDF
+                                </button>
+                            </div>
                         </div>
                         <div class="overflow-x-auto flex-1">
                             <table class="w-full text-left border-collapse" id="report-table">
@@ -372,6 +387,10 @@
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Alamat Toko</label>
                                     <textarea id="set-store-address" rows="2" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none"></textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Kontak / Sosial Media (Tampil di Struk)</label>
+                                    <input type="text" id="set-store-contact" placeholder="Misal: WA 0812xxx / IG @kios_mart" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none">
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Upload Logo Toko</label>
@@ -581,6 +600,7 @@
                     <img id="receipt-logo" src="" class="w-12 h-12 mx-auto mb-2 object-contain hidden" alt="Logo">
                     <h2 id="receipt-store-name" class="text-lg font-bold uppercase tracking-wide">KIOS MART</h2>
                     <p id="receipt-store-address" class="text-[11px] mt-1 text-gray-600"></p>
+                    <p id="receipt-store-contact" class="text-[10px] mt-0.5 text-gray-600 font-medium"></p>
                     <p class="mt-2 border-b border-dashed border-gray-400 pb-1"></p>
                 </div>
                 <div class="mb-2 text-[11px] flex justify-between">
@@ -633,6 +653,20 @@
             <h3 id="msgbox-title" class="text-lg font-bold text-gray-900 mb-2">Pesan</h3>
             <p id="msgbox-text" class="text-gray-600 mb-6 text-sm"></p>
             <button onclick="closeMsgBox()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-2 rounded-lg transition-colors">OK</button>
+        </div>
+    </div>
+
+    <!-- Cicil Hutang Modal -->
+    <div id="modal-pay-debt" class="fixed inset-0 bg-gray-900/40 z-[110] hidden flex-col items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-sm overflow-hidden p-6 transform scale-95 opacity-0 transition-all duration-200" id="modal-pay-debt-content">
+            <h3 class="text-lg font-bold text-gray-900 mb-2">Cicil / Lunasi Hutang</h3>
+            <p class="text-sm text-gray-600 mb-4">Sisa Hutang: <span id="debt-sisa-label" class="font-bold text-red-500"></span></p>
+            <input type="hidden" id="debt-pay-id">
+            <input type="number" id="debt-pay-amount" class="w-full p-2.5 border border-gray-300 rounded-lg mb-4 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500" placeholder="Masukkan jumlah bayar (Rp)">
+            <div class="flex gap-2 justify-end">
+                <button onclick="closePayDebtModal()" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 font-medium rounded-lg transition-colors">Batal</button>
+                <button onclick="processPayDebt()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors shadow-md">Simpan Pembayaran</button>
+            </div>
         </div>
     </div>
 
@@ -713,7 +747,7 @@
             set: (key, data) => localStorage.setItem(key, JSON.stringify(data)),
             init: () => {
                 if (!db.get('settings')) {
-                    db.set('settings', { storeName: 'KIOS MART', address: 'Jl. Merdeka No 1', pin: '1234', logo: '', loginBg: '', qris: '' });
+                    db.set('settings', { storeName: 'KIOS MART', address: 'Jl. Merdeka No 1', contact: '', pin: '1234', logo: '', loginBg: '', qris: '' });
                 }
                 if (!db.get('products')) {
                     db.set('products', [
@@ -838,6 +872,24 @@
         }
 
         document.getElementById('pos-search').addEventListener('input', (e) => renderPosProducts(e.target.value));
+        
+        // Fitur Scanner Barcode: Menangkap 'Enter' (umumnya dikirim otomatis oleh barcode scanner)
+        document.getElementById('pos-search').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const query = e.target.value.trim();
+                if (query) {
+                    const products = db.get('products');
+                    const match = products.find(p => p.code === query);
+                    if (!match) {
+                        showAddProductModal(query); // Jika barang tidak ada, buka modal tambah produk dgn barcode terisi
+                    } else {
+                        addToCart(match);
+                        e.target.value = ''; // Kosongkan input setelah sukses scan
+                        renderPosProducts('');
+                    }
+                }
+            }
+        });
 
         function addToCart(product) {
             const existing = currentCart.find(item => item.id === product.id);
@@ -1072,6 +1124,8 @@
         function showReceiptModal(trx) {
             document.getElementById('receipt-store-name').innerText = currentSettings.storeName;
             document.getElementById('receipt-store-address').innerText = currentSettings.address || '';
+            document.getElementById('receipt-store-contact').innerText = currentSettings.contact || '';
+            
             if(currentSettings.logo) {
                 document.getElementById('receipt-logo').src = currentSettings.logo;
                 document.getElementById('receipt-logo').classList.remove('hidden');
@@ -1152,10 +1206,16 @@
             }
         });
 
-        function showAddProductModal() {
+        function showAddProductModal(barcodeValue = '') {
             document.getElementById('form-product').reset();
             document.getElementById('prod-id').value = '';
             document.getElementById('prod-img-b64').value = '';
+            
+            // Set input code/barcode if passed from scanner
+            if (typeof barcodeValue === 'string') {
+                document.getElementById('prod-code').value = barcodeValue;
+            }
+
             document.getElementById('prod-img-preview').classList.add('hidden');
             document.getElementById('modal-product-title').innerText = 'Tambah Produk Baru';
             
@@ -1260,25 +1320,55 @@
                         <span class="px-2 py-1 rounded-full text-xs font-bold ${isLunas ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${isLunas ? 'LUNAS' : 'BELUM LUNAS'}</span>
                     </td>
                     <td class="p-4 text-center">
-                        ${!isLunas ? `<button onclick="bayarHutang('${t.id}')" class="bg-brand-100 text-brand-700 hover:bg-brand-200 px-3 py-1 rounded text-xs font-bold transition-colors">Bayar</button>` : `<span class="text-xs text-gray-400">-</span>`}
+                        ${!isLunas ? `<button onclick="openPayDebtModal('${t.id}', ${sisa})" class="bg-brand-100 text-brand-700 hover:bg-brand-200 px-3 py-1 rounded text-xs font-bold transition-colors">Bayar</button>` : `<span class="text-xs text-gray-400">-</span>`}
                     </td>
                 `;
                 tbody.appendChild(tr);
             });
         }
 
-        function bayarHutang(id) {
-            if(confirm("Apakah Anda yakin ingin melunasi hutang ini? (Otomatis ditandai lunas full)")) {
-                const trxs = db.get('transactions');
-                const idx = trxs.findIndex(t => t.id === id);
-                if(idx > -1) {
-                    trxs[idx].cash = trxs[idx].total; // set paid full
-                    trxs[idx].change = 0;
+        // --- SISTEM CICIL HUTANG ---
+        function openPayDebtModal(id, sisa) {
+            document.getElementById('debt-pay-id').value = id;
+            document.getElementById('debt-sisa-label').innerText = formatRupiah(sisa);
+            document.getElementById('debt-pay-amount').value = sisa; // Default to full payment
+            
+            const modal = document.getElementById('modal-pay-debt');
+            const content = document.getElementById('modal-pay-debt-content');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            setTimeout(() => { content.classList.remove('scale-95', 'opacity-0'); content.classList.add('scale-100', 'opacity-100'); document.getElementById('debt-pay-amount').focus(); }, 10);
+        }
+
+        function closePayDebtModal() {
+            const modal = document.getElementById('modal-pay-debt');
+            const content = document.getElementById('modal-pay-debt-content');
+            content.classList.remove('scale-100', 'opacity-100'); content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 200);
+        }
+
+        function processPayDebt() {
+            const id = document.getElementById('debt-pay-id').value;
+            const amount = parseFloat(document.getElementById('debt-pay-amount').value) || 0;
+            
+            if (amount <= 0) return msgBox('Jumlah bayar tidak valid', 'error');
+
+            const trxs = db.get('transactions');
+            const idx = trxs.findIndex(t => t.id === id);
+            
+            if (idx > -1) {
+                const sisa = trxs[idx].total - trxs[idx].cash;
+                if (amount > sisa) return msgBox('Jumlah bayar melebihi sisa hutang!', 'error');
+                
+                trxs[idx].cash += amount;
+                if (trxs[idx].cash >= trxs[idx].total) {
                     trxs[idx].status = 'lunas';
-                    db.set('transactions', trxs);
-                    renderHutangTable();
-                    msgBox('Hutang berhasil dilunasi!', 'success');
+                    trxs[idx].change = 0;
                 }
+                
+                db.set('transactions', trxs);
+                renderHutangTable();
+                closePayDebtModal();
+                msgBox('Pembayaran hutang berhasil dicatat!', 'success');
             }
         }
 
@@ -1331,6 +1421,7 @@
         function downloadPDFReport() {
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF();
+            const safeStoreName = currentSettings.storeName.replace(/\s+/g, '_');
             doc.text(`Laporan Transaksi - ${currentSettings.storeName}`, 14, 15);
             doc.setFontSize(10); doc.text(`Tanggal Cetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
             doc.autoTable({
@@ -1340,13 +1431,89 @@
                 styles: { fontSize: 8 },
                 headStyles: { fillColor: [20, 184, 166] }
             });
-            doc.save('Laporan_Transaksi.pdf');
+            doc.save(`Laporan_Transaksi_${safeStoreName}.pdf`);
+        }
+
+        function downloadAllReportsPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const storeName = currentSettings.storeName;
+            const safeStoreName = storeName.replace(/\s+/g, '_');
+            
+            doc.setFontSize(16);
+            doc.text(`Laporan Lengkap - ${storeName}`, 14, 15);
+            doc.setFontSize(10);
+            doc.text(`Tanggal Cetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
+
+            const trxs = db.get('transactions');
+            const products = db.get('products');
+            
+            // 1. Ringkasan Keuangan
+            const totalRevenue = trxs.reduce((s, t) => s + t.total, 0);
+            const totalProfit = trxs.reduce((s, t) => s + (t.profit || 0), 0);
+            const totalHutang = trxs.filter(t => t.method === 'hutang' && t.status !== 'lunas').reduce((s, t) => s + (t.total - t.cash), 0);
+            
+            doc.setFontSize(12); doc.text(`1. Ringkasan Keuangan`, 14, 32);
+            doc.setFontSize(10);
+            doc.text(`Total Pendapatan: ${formatRupiah(totalRevenue)}`, 14, 39);
+            doc.text(`Total Keuntungan: ${formatRupiah(totalProfit)}`, 14, 45);
+            doc.text(`Total Piutang (Hutang Pelanggan): ${formatRupiah(totalHutang)}`, 14, 51);
+
+            // 2. Produk Terlaris (Best Seller)
+            doc.setFontSize(12); doc.text(`2. Produk Terlaris (Berdasarkan Terjual)`, 14, 61);
+            
+            let itemSales = {};
+            trxs.forEach(t => t.items.forEach(i => {
+                if(!itemSales[i.id]) itemSales[i.id] = { name: i.name, qty: 0, revenue: 0 };
+                itemSales[i.id].qty += i.qty;
+                itemSales[i.id].revenue += (i.qty * i.price);
+            }));
+            const bestSellers = Object.values(itemSales).sort((a,b) => b.qty - a.qty).map((item, index) => [
+                index + 1, item.name, item.qty, formatRupiah(item.revenue)
+            ]);
+
+            doc.autoTable({
+                startY: 65,
+                head: [['No', 'Nama Produk', 'Total Terjual', 'Total Pendapatan']],
+                body: bestSellers,
+                theme: 'grid', styles: { fontSize: 8 }, headStyles: { fillColor: [20, 184, 166] }
+            });
+
+            // 3. Stok Produk Tersedia
+            doc.text(`3. Data Stok Produk`, 14, doc.lastAutoTable.finalY + 10);
+            const stockData = products.map(p => [p.code, p.name, p.category, p.stock, formatRupiah(p.price)]);
+            doc.autoTable({
+                startY: doc.lastAutoTable.finalY + 14,
+                head: [['Kode', 'Nama Produk', 'Kategori', 'Sisa Stok', 'Harga Jual']],
+                body: stockData,
+                theme: 'grid', styles: { fontSize: 8 }, headStyles: { fillColor: [20, 184, 166] }
+            });
+
+            // 4. Hutang Pelanggan Belum Lunas
+            doc.text(`4. Daftar Hutang Belum Lunas`, 14, doc.lastAutoTable.finalY + 10);
+            const hutangData = trxs.filter(t => t.method === 'hutang' && t.status !== 'lunas').map(t => [
+                t.id, new Date(t.date).toLocaleDateString('id-ID'), t.customer, formatRupiah(t.total), formatRupiah(t.total - t.cash)
+            ]);
+            
+            if (hutangData.length > 0) {
+                doc.autoTable({
+                    startY: doc.lastAutoTable.finalY + 14,
+                    head: [['No TRX', 'Tanggal', 'Pelanggan', 'Total Hutang', 'Sisa Hutang']],
+                    body: hutangData,
+                    theme: 'grid', styles: { fontSize: 8 }, headStyles: { fillColor: [20, 184, 166] }
+                });
+            } else {
+                doc.setFontSize(10); doc.text(`- Tidak ada hutang pelanggan yang belum lunas.`, 14, doc.lastAutoTable.finalY + 16);
+            }
+
+            doc.save(`Laporan_Lengkap_${safeStoreName}.pdf`);
         }
 
         // --- 11. SETTINGS & BACKUP/RESTORE ---
         function loadSettingsView() {
             document.getElementById('set-store-name').value = currentSettings.storeName;
             document.getElementById('set-store-address').value = currentSettings.address || '';
+            document.getElementById('set-store-contact').value = currentSettings.contact || '';
             if(currentSettings.qris) {
                 document.getElementById('qris-preview-img').src = currentSettings.qris;
                 document.getElementById('qris-preview-container').classList.remove('hidden');
@@ -1357,6 +1524,7 @@
             e.preventDefault();
             currentSettings.storeName = document.getElementById('set-store-name').value;
             currentSettings.address = document.getElementById('set-store-address').value;
+            currentSettings.contact = document.getElementById('set-store-contact').value;
             
             const logoInput = document.getElementById('set-store-logo');
             if(logoInput.files && logoInput.files[0]) currentSettings.logo = await resizeImage(logoInput.files[0], 200);
