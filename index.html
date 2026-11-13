@@ -1123,17 +1123,20 @@
             }
         });
 
-        function addToCart(product) {
-            const existing = currentCart.find(item => item.id === product.id);
-            if (existing) {
-                if(existing.qty >= product.stock) { msgBox('Stok tidak mencukupi!', 'error'); return; }
-                existing.qty++;
-            } else {
-                if(product.stock <= 0) { msgBox('Stok habis!', 'error'); return; }
-                currentCart.push({ ...product, qty: 1 });
-            }
-            updateCartUI();
+        function handleScan(c) {
+        let p = db.prod.find(x => x.code == c);
+        if(p) {
+            document.getElementById('sndOk').play();
+            addCart(p.id);
+            if(!document.getElementById('view-kasir').classList.contains('show')) nav('kasir');
+        } else {
+            document.getElementById('sndNew').play();
+            nav('produk');
+            resetForm();
+            document.getElementById('pCode').value = c;
+            alert('Produk baru?');
         }
+    }
 
         function updateCartItemQty(id, delta) {
             const item = currentCart.find(i => i.id === id);
